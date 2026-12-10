@@ -375,6 +375,62 @@ def _inject_neobrutalist_css(
             box-shadow: 3px 3px 0px var(--shadow-color) !important;
         }}
 
+        /* 7. Neo-Brutalist Theme Toggle Switch */
+        [data-testid="stToggle"] label > div:first-of-type {{
+            border: 2px solid var(--border-color) !important;
+            box-shadow: 2px 2px 0px var(--shadow-color) !important;
+            background-color: var(--card-bg) !important;
+            transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                        border-color 0.28s ease,
+                        box-shadow 0.28s ease !important;
+        }}
+        [data-testid="stToggle"] label:has(input:checked) > div:first-of-type,
+        [data-testid="stToggle"] input:checked + div {{
+            background-color: #E4BE74 !important;
+        }}
+        [data-testid="stToggle"] label > div:first-of-type > div {{
+            background-color: var(--text-primary) !important;
+            border: 1.5px solid var(--border-color) !important;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                        background-color 0.28s ease !important;
+        }}
+        [data-testid="stToggle"] label:has(input:checked) > div:first-of-type > div {{
+            background-color: #111111 !important;
+        }}
+
+        /* 8. Smooth 0.3s Cross-Fade Transitions Across Theme Switch */
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stSidebar"],
+        div[data-testid="stVerticalBlockBorderWrapper"],
+        div[data-testid="stContainer"],
+        div[data-testid="stVerticalBlock"] > div[style*="border"],
+        [data-testid="stMetric"],
+        button,
+        button p,
+        button span,
+        [data-testid="stDownloadButton"] button,
+        .cs-header-bar,
+        .cs-status-pill-verified,
+        .cs-status-pill-cloud,
+        .cs-cloud-banner,
+        .cs-fn-pill,
+        .cs-badge-pass,
+        .cs-badge-fail,
+        [data-baseweb="select"] > div,
+        [data-baseweb="input"] > div,
+        [data-baseweb="textarea"] > div,
+        [data-testid="stDataFrame"],
+        [data-testid="stTable"],
+        table,
+        th,
+        td {{
+            transition: background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+                        color 0.3s ease,
+                        border-color 0.3s ease,
+                        box-shadow 0.3s ease !important;
+        }}
+
         {''.join(nav_rules)}
         {''.join(pill_rules)}
         </style>
@@ -479,8 +535,11 @@ def main() -> None:
         st.session_state["active_nav"] = "leak_map"
     if "active_graph_view" not in st.session_state:
         st.session_state["active_graph_view"] = "EXPLODED VIEW"
-    if "theme_label" not in st.session_state:
-        st.session_state["theme_label"] = "Warm Cream Light"
+    st.session_state["theme_label"] = (
+        "Obsidian Dark"
+        if st.session_state.get("obsidian_dark_toggle", False)
+        else "Warm Cream Light"
+    )
 
     tv = _inject_neobrutalist_css(
         theme_label=st.session_state["theme_label"],
@@ -490,15 +549,14 @@ def main() -> None:
 
     with st.sidebar:
         st.markdown("## 🛡️ CodeSentinel")
-        theme_pick = st.radio(
-            "Theme",
-            ["Warm Cream Light", "Obsidian Dark"],
-            index=0 if st.session_state["theme_label"] == "Warm Cream Light" else 1,
-            horizontal=True,
+        is_dark_theme = st.toggle(
+            "Obsidian Dark",
+            value=False,
+            key="obsidian_dark_toggle",
         )
-        if theme_pick != st.session_state["theme_label"]:
-            st.session_state["theme_label"] = theme_pick
-            st.rerun()
+        st.session_state["theme_label"] = (
+            "Obsidian Dark" if is_dark_theme else "Warm Cream Light"
+        )
 
         st.subheader("Navigation")
         for nav_key, nav_label in NAV_OPTIONS:

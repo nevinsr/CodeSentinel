@@ -680,6 +680,12 @@ def build_exploded_architecture_html(
     background-image: radial-gradient({pal["grid_dot"]} 1px, transparent 1px);
     background-size: 18px 18px;
   }}
+  body, .blueprint-wrap, .blueprint-svg, .inspector-bar {{
+    transition: fill 0.3s ease, stroke 0.3s ease, background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  }}
+  .blueprint-svg rect, .blueprint-svg polygon, .blueprint-svg path, .blueprint-svg line, .blueprint-svg text, .blueprint-svg circle {{
+    transition: fill 0.3s ease, stroke 0.3s ease, background-color 0.3s ease;
+  }}
   .cs-node {{ cursor: pointer; }}
   .cs-node:hover rect {{ stroke-width: 2.6px; }}
   .inspector-bar {{
