@@ -50,3 +50,10 @@ Evaluated across **`30` held-out real Python CVE repositories** (`690` functions
 | **Bandit** (Rule Baseline) | `23.7991` | `0.1387` | `0.1459` | `0.3333` | `0.2628` | `0.2939` | `0.2270` | `72` | `0.00%` |
 | **UniXcoder Only** (DL Baseline) | `57.1786` | `-0.1311` | `0.0552` | `0.1898` | `0.7299` | `0.3012` | `0.1599` | `427` | `-493.06%` |
 | **CodeSentinel Hybrid** (`LightGBM`) | **`15.8985`** | **`0.3115`** | **`0.2731`** | **`0.4833`** | `0.2117` | `0.2944` | **`0.3794`** | **`31`** | **`56.94%`** |
+
+### 3. Module 5: Local RAG + Dual Verification Gate Benchmark (`models/rag_index/patch_eval_metrics.json`)
+Evaluated across **`50` critical reachable vulnerable functions** from `test_ml` using local `qwen2.5-coder:3b` (`num_ctx: 4096`, `keep_alive: "30s"`, CPU `all-MiniLM-L6-v2` FAISS index over 10 OWASP/CWE guides):
+* **Gate 1 (Deterministic: `tree-sitter` syntax + signature + `Bandit` Med/High + AST sink rules):** **`25 / 50` (`50.0%`)**
+* **Gate 2 (Semantic DL: CPU `UniXcoder <= 0.30`):** **`0 / 50` (`0.0%`)** (`min post_patch_vuln_prob = 0.3922`, `avg_original_vuln_prob = 0.5645`, `avg_post_patch_vuln_prob = 0.6188`)
+* **Combined Dual-Gate Pass@1 / Pass@2:** `0 / 50` (`0.0%`) | **Avg Latency:** `28.37s` (`median = 22.53s`)
+* **Key Empirical Finding:** Uncalibrated `UniXcoder` trained on short CVE snippets assigns elevated baseline probabilities (`>= 0.39`) to multi-line production functions even after deterministic security rules (Gate 1) pass—highlighting probability calibration as a key area for DL-based patch gating.

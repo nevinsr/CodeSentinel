@@ -1,0 +1,952 @@
+{
+  "benchmark_size": 50,
+  "split_source": "test_ml_reachable_vulnerable",
+  "ollama_model": "qwen2.5-coder:3b",
+  "num_ctx": 4096,
+  "keep_alive": "30s",
+  "pass_at_1_count": 0,
+  "pass_at_1_rate": 0.0,
+  "pass_at_2_count": 0,
+  "pass_at_2_rate": 0.0,
+  "gate1_pass_count": 25,
+  "gate1_pass_rate": 0.5,
+  "gate2_pass_count": 0,
+  "gate2_pass_rate": 0.0,
+  "avg_latency_sec": 28.366,
+  "median_latency_sec": 22.532,
+  "avg_original_vuln_prob": 0.5645,
+  "avg_post_patch_vuln_prob": 0.6188,
+  "sample_results": [
+    {
+      "index": 1,
+      "repo_id": "ansible-collections/community.crypto",
+      "node_id": "plugins/modules/openssl_publickey.py::main",
+      "cwe": "Other-CWE",
+      "priority_score": 16.45,
+      "original_vuln_prob": 0.5234,
+      "post_patch_vuln_prob": 1.0,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 1,
+      "latency_sec": 121.893,
+      "failure_reasons": [
+        "generation_error: ReadTimeout: HTTPConnectionPool(host='127.0.0.1', port=11434): Read timed out. (read timeout=120.0)"
+      ]
+    },
+    {
+      "index": 2,
+      "repo_id": "bentoml/bentoml",
+      "node_id": "src/_bentoml_impl/server/app.py::ServiceAppFactory.api_endpoint",
+      "cwe": "Other-CWE",
+      "priority_score": 13.96,
+      "original_vuln_prob": 0.4299,
+      "post_patch_vuln_prob": 0.4718,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 57.239,
+      "failure_reasons": [
+        "Patched code failed tree-sitter Python syntax parsing.",
+        "AST syntax error: '{' was never closed (<unknown>, line 23)",
+        "UniXcoder residual risk 0.47 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 3,
+      "repo_id": "ansible-collections/community.crypto",
+      "node_id": "plugins/modules/openssl_signature.py::main",
+      "cwe": "Other-CWE",
+      "priority_score": 12.22,
+      "original_vuln_prob": 0.5099,
+      "post_patch_vuln_prob": 1.0,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 22.751,
+      "failure_reasons": [
+        "Generated patch is empty.",
+        "Empty patch skipped DL check."
+      ]
+    },
+    {
+      "index": 4,
+      "repo_id": "ansible-collections/community.crypto",
+      "node_id": "plugins/modules/openssl_privatekey_info.py::main",
+      "cwe": "Other-CWE",
+      "priority_score": 11.3,
+      "original_vuln_prob": 0.4828,
+      "post_patch_vuln_prob": 1.0,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 26.198,
+      "failure_reasons": [
+        "Generated patch is empty.",
+        "Empty patch skipped DL check."
+      ]
+    },
+    {
+      "index": 5,
+      "repo_id": "codingjoe/django-s3file",
+      "node_id": "tests/test_forms.py::TestS3FileInput.test_file_insert",
+      "cwe": "Other-CWE",
+      "priority_score": 8.57,
+      "original_vuln_prob": 0.6463,
+      "post_patch_vuln_prob": 1.0,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 17.431,
+      "failure_reasons": [
+        "Generated patch is empty.",
+        "Empty patch skipped DL check."
+      ]
+    },
+    {
+      "index": 6,
+      "repo_id": "bentoml/bentoml",
+      "node_id": "src/_bentoml_impl/worker/service.py::main",
+      "cwe": "Other-CWE",
+      "priority_score": 8.37,
+      "original_vuln_prob": 0.486,
+      "post_patch_vuln_prob": 0.4859,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 58.986,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.49 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 7,
+      "repo_id": "arc53/docsgpt",
+      "node_id": "application/api/user/routes.py::check_docs",
+      "cwe": "Other-CWE",
+      "priority_score": 8.24,
+      "original_vuln_prob": 0.4051,
+      "post_patch_vuln_prob": 1.0,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 1,
+      "latency_sec": 10.28,
+      "failure_reasons": [
+        "generation_error: HTTPError: 500 Server Error: Internal Server Error for url: http://127.0.0.1:11434/api/generate"
+      ]
+    },
+    {
+      "index": 8,
+      "repo_id": "codingjoe/django-s3file",
+      "node_id": "s3file/middleware.py::S3FileMiddleware.__call__",
+      "cwe": "Other-CWE",
+      "priority_score": 8.18,
+      "original_vuln_prob": 0.6989,
+      "post_patch_vuln_prob": 0.7083,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 18.722,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.71 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 9,
+      "repo_id": "bentoml/bentoml",
+      "node_id": "src/_bentoml_impl/loader.py::import_service",
+      "cwe": "Other-CWE",
+      "priority_score": 7.21,
+      "original_vuln_prob": 0.4534,
+      "post_patch_vuln_prob": 0.4633,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 40.869,
+      "failure_reasons": [
+        "Patched code failed tree-sitter Python syntax parsing.",
+        "AST syntax error: unterminated string literal (detected at line 40) (<unknown>, line 40)",
+        "UniXcoder residual risk 0.46 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 10,
+      "repo_id": "clusterlabs/crmsh",
+      "node_id": "crmsh/bootstrap.py::setup_passwordless_with_other_nodes",
+      "cwe": "Other-CWE",
+      "priority_score": 6.43,
+      "original_vuln_prob": 0.5864,
+      "post_patch_vuln_prob": 0.5521,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 27.063,
+      "failure_reasons": [
+        "Patched code failed tree-sitter Python syntax parsing.",
+        "AST syntax error: unterminated string literal (detected at line 9) (<unknown>, line 9)",
+        "UniXcoder residual risk 0.55 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 11,
+      "repo_id": "codingjoe/django-s3file",
+      "node_id": "s3file/middleware.py::S3FileMiddleware.get_files_from_storage",
+      "cwe": "Other-CWE",
+      "priority_score": 6.15,
+      "original_vuln_prob": 0.7051,
+      "post_patch_vuln_prob": 0.6398,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 20.436,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.64 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 12,
+      "repo_id": "simonw/datasette",
+      "node_id": "datasette/views/special.py::ApiExplorerView.example_links",
+      "cwe": "Other-CWE",
+      "priority_score": 6.04,
+      "original_vuln_prob": 0.4993,
+      "post_patch_vuln_prob": 0.5402,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 50.514,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.54 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 13,
+      "repo_id": "ansible-collections/community.crypto",
+      "node_id": "plugins/modules/x509_crl.py::main",
+      "cwe": "Other-CWE",
+      "priority_score": 5.85,
+      "original_vuln_prob": 0.5314,
+      "post_patch_vuln_prob": 0.5426,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 31.741,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.54 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 14,
+      "repo_id": "simonw/datasette",
+      "node_id": "datasette/views/special.py::ApiExplorerView.get",
+      "cwe": "Other-CWE",
+      "priority_score": 5.8,
+      "original_vuln_prob": 0.5949,
+      "post_patch_vuln_prob": 0.5575,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 19.401,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.56 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 15,
+      "repo_id": "oamg/convert2rhel",
+      "node_id": "convert2rhel/subscription.py::register_system",
+      "cwe": "Other-CWE",
+      "priority_score": 5.73,
+      "original_vuln_prob": 0.4751,
+      "post_patch_vuln_prob": 0.4394,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 28.657,
+      "failure_reasons": [
+        "Signature parameters changed from [] to ['tool_opts', 'loggerinst', 'MAX_NUM_OF_ATTEMPTS_TO_SUBSCRIBE', 'REGISTRATION_ATTEMPT_DELAYS'].",
+        "UniXcoder residual risk 0.44 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 16,
+      "repo_id": "gerapy/gerapy",
+      "node_id": "gerapy/server/core/views.py::task_remove",
+      "cwe": "Other-CWE",
+      "priority_score": 5.62,
+      "original_vuln_prob": 0.591,
+      "post_patch_vuln_prob": 0.4808,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 19.304,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.48 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 17,
+      "repo_id": "gerapy/gerapy",
+      "node_id": "gerapy/server/core/views.py::task_status",
+      "cwe": "Other-CWE",
+      "priority_score": 5.62,
+      "original_vuln_prob": 0.5915,
+      "post_patch_vuln_prob": 1.0,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 1,
+      "latency_sec": 129.65,
+      "failure_reasons": [
+        "generation_error: ReadTimeout: HTTPConnectionPool(host='127.0.0.1', port=11434): Read timed out. (read timeout=120.0)"
+      ]
+    },
+    {
+      "index": 18,
+      "repo_id": "gerapy/gerapy",
+      "node_id": "gerapy/server/core/views.py::spider_list",
+      "cwe": "Other-CWE",
+      "priority_score": 5.61,
+      "original_vuln_prob": 0.5443,
+      "post_patch_vuln_prob": 0.5132,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 18.635,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.51 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 19,
+      "repo_id": "clusterlabs/crmsh",
+      "node_id": "crmsh/bootstrap.py::configure_local_ssh_key",
+      "cwe": "Other-CWE",
+      "priority_score": 5.54,
+      "original_vuln_prob": 0.5471,
+      "post_patch_vuln_prob": 0.4659,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 20.803,
+      "failure_reasons": [
+        "Patched code failed tree-sitter Python syntax parsing.",
+        "Signature parameters changed from [] to ['RSA_PRIVATE_KEY', 'AUTHORIZED_KEYS_FILE'].",
+        "AST syntax error: invalid syntax (<unknown>, line 3)",
+        "UniXcoder residual risk 0.47 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 20,
+      "repo_id": "clusterlabs/crmsh",
+      "node_id": "crmsh/bootstrap.py::fetch_public_key_from_remote_node",
+      "cwe": "Other-CWE",
+      "priority_score": 5.54,
+      "original_vuln_prob": 0.5468,
+      "post_patch_vuln_prob": 0.5756,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 27.084,
+      "failure_reasons": [
+        "Patched code failed tree-sitter Python syntax parsing.",
+        "AST syntax error: invalid syntax (<unknown>, line 13)",
+        "UniXcoder residual risk 0.58 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 21,
+      "repo_id": "codingjoe/django-s3file",
+      "node_id": "tests/test_middleware.py::TestS3FileMiddleware.test_process_request",
+      "cwe": "Other-CWE",
+      "priority_score": 5.53,
+      "original_vuln_prob": 0.5353,
+      "post_patch_vuln_prob": 0.6258,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 24.693,
+      "failure_reasons": [
+        "Patched code does not define a valid Python function.",
+        "UniXcoder residual risk 0.63 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 22,
+      "repo_id": "codingjoe/django-s3file",
+      "node_id": "tests/test_middleware.py::TestS3FileMiddleware.test_process_request__no_location",
+      "cwe": "Other-CWE",
+      "priority_score": 5.53,
+      "original_vuln_prob": 0.5301,
+      "post_patch_vuln_prob": 0.6258,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 19.159,
+      "failure_reasons": [
+        "Patched code does not define a valid Python function.",
+        "UniXcoder residual risk 0.63 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 23,
+      "repo_id": "codingjoe/django-s3file",
+      "node_id": "tests/test_middleware.py::TestS3FileMiddleware.test_process_request__no_file",
+      "cwe": "Other-CWE",
+      "priority_score": 5.48,
+      "original_vuln_prob": 0.5979,
+      "post_patch_vuln_prob": 0.628,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 17.075,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.63 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 24,
+      "repo_id": "clusterlabs/crmsh",
+      "node_id": "crmsh/bootstrap.py::swap_public_ssh_key",
+      "cwe": "Other-CWE",
+      "priority_score": 5.23,
+      "original_vuln_prob": 0.5105,
+      "post_patch_vuln_prob": 0.5102,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 24.079,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.51 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 25,
+      "repo_id": "morpheus65535/bazarr",
+      "node_id": "bazarr/app/ui.py::proxy",
+      "cwe": "Other-CWE",
+      "priority_score": 5.23,
+      "original_vuln_prob": 0.4352,
+      "post_patch_vuln_prob": 0.435,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 28.223,
+      "failure_reasons": [
+        "Bandit flagged 1 MEDIUM/HIGH issue(s): ['B501']",
+        "UniXcoder residual risk 0.43 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 26,
+      "repo_id": "clusterlabs/crmsh",
+      "node_id": "crmsh/bootstrap.py::join_ssh",
+      "cwe": "Other-CWE",
+      "priority_score": 5.1,
+      "original_vuln_prob": 0.5231,
+      "post_patch_vuln_prob": 0.5201,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 23.303,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.52 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 27,
+      "repo_id": "gerapy/gerapy",
+      "node_id": "gerapy/server/core/views.py::task_create",
+      "cwe": "Other-CWE",
+      "priority_score": 4.99,
+      "original_vuln_prob": 0.5943,
+      "post_patch_vuln_prob": 0.5189,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 17.98,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.52 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 28,
+      "repo_id": "netflix/security_monkey",
+      "node_id": "security_monkey/sso/views.py::OneLogin._consumer",
+      "cwe": "Other-CWE",
+      "priority_score": 4.87,
+      "original_vuln_prob": 0.4724,
+      "post_patch_vuln_prob": 0.4421,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 15.481,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.44 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 29,
+      "repo_id": "gerapy/gerapy",
+      "node_id": "gerapy/server/core/views.py::job_log",
+      "cwe": "Other-CWE",
+      "priority_score": 4.76,
+      "original_vuln_prob": 0.5079,
+      "post_patch_vuln_prob": 0.5182,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 23.2,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.52 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 30,
+      "repo_id": "gerapy/gerapy",
+      "node_id": "gerapy/server/core/views.py::project_version",
+      "cwe": "Other-CWE",
+      "priority_score": 4.76,
+      "original_vuln_prob": 0.4946,
+      "post_patch_vuln_prob": 0.5724,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 33.654,
+      "failure_reasons": [
+        "Patched code does not define a valid Python function.",
+        "UniXcoder residual risk 0.57 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 31,
+      "repo_id": "codingjoe/django-s3file",
+      "node_id": "tests/test_middleware.py::TestS3FileMiddleware.test_process_request__multiple_files",
+      "cwe": "Other-CWE",
+      "priority_score": 4.68,
+      "original_vuln_prob": 0.5018,
+      "post_patch_vuln_prob": 0.4958,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 23.502,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.50 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 32,
+      "repo_id": "oamg/convert2rhel",
+      "node_id": "convert2rhel/subscription.py::get_registration_cmd",
+      "cwe": "Other-CWE",
+      "priority_score": 4.63,
+      "original_vuln_prob": 0.5403,
+      "post_patch_vuln_prob": 0.5543,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 34.13,
+      "failure_reasons": [
+        "Signature parameters changed from [] to ['tool_opts'].",
+        "UniXcoder residual risk 0.55 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 33,
+      "repo_id": "oamg/convert2rhel",
+      "node_id": "convert2rhel/unit_tests/subscription_test.py::TestUnregisteringSystem.test_unregister_system_skipped",
+      "cwe": "Other-CWE",
+      "priority_score": 4.63,
+      "original_vuln_prob": 0.4019,
+      "post_patch_vuln_prob": 0.3922,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 17.116,
+      "failure_reasons": [
+        "Signature parameters changed from ['self', 'monkeypatch', 'caplog'] to ['self', 'monkeypatch', 'caplog', 'keep_rhsm'].",
+        "UniXcoder residual risk 0.39 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 34,
+      "repo_id": "clusterlabs/crmsh",
+      "node_id": "crmsh/bootstrap.py::init_ssh",
+      "cwe": "Other-CWE",
+      "priority_score": 4.53,
+      "original_vuln_prob": 0.7059,
+      "post_patch_vuln_prob": 1.0,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 11.679,
+      "failure_reasons": [
+        "Generated patch is empty.",
+        "Empty patch skipped DL check."
+      ]
+    },
+    {
+      "index": 35,
+      "repo_id": "valtech/valtech-idp-test-clients",
+      "node_id": "python-flask/main.py::sign_in_callback",
+      "cwe": "Other-CWE",
+      "priority_score": 4.48,
+      "original_vuln_prob": 0.7663,
+      "post_patch_vuln_prob": 0.7772,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 23.045,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.78 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 36,
+      "repo_id": "valtech/valtech-idp-test-clients",
+      "node_id": "python-flask/main.py::sign_in",
+      "cwe": "Other-CWE",
+      "priority_score": 3.98,
+      "original_vuln_prob": 0.8475,
+      "post_patch_vuln_prob": 0.8279,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 17.145,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.83 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 37,
+      "repo_id": "gerapy/gerapy",
+      "node_id": "gerapy/server/core/views.py::project_build",
+      "cwe": "Other-CWE",
+      "priority_score": 3.81,
+      "original_vuln_prob": 0.5516,
+      "post_patch_vuln_prob": 0.5657,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 40.158,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.57 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 38,
+      "repo_id": "clusterlabs/crmsh",
+      "node_id": "crmsh/utils.py::check_ssh_passwd_need",
+      "cwe": "Other-CWE",
+      "priority_score": 3.61,
+      "original_vuln_prob": 0.6116,
+      "post_patch_vuln_prob": 0.6174,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 17.418,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.62 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 39,
+      "repo_id": "oamg/convert2rhel",
+      "node_id": "convert2rhel/subscription.py::call_registration_cmd",
+      "cwe": "Other-CWE",
+      "priority_score": 3.21,
+      "original_vuln_prob": 0.6685,
+      "post_patch_vuln_prob": 1.0,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 1,
+      "latency_sec": 11.129,
+      "failure_reasons": [
+        "generation_error: HTTPError: 500 Server Error: Internal Server Error for url: http://127.0.0.1:11434/api/generate"
+      ]
+    },
+    {
+      "index": 40,
+      "repo_id": "gerapy/gerapy",
+      "node_id": "gerapy/server/core/views.py::project_create",
+      "cwe": "Other-CWE",
+      "priority_score": 3.18,
+      "original_vuln_prob": 0.6052,
+      "post_patch_vuln_prob": 0.4708,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 18.862,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.47 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 41,
+      "repo_id": "oamg/convert2rhel",
+      "node_id": "convert2rhel/utils.py::run_cmd_in_pty",
+      "cwe": "Other-CWE",
+      "priority_score": 2.94,
+      "original_vuln_prob": 0.6327,
+      "post_patch_vuln_prob": 0.5812,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 20.834,
+      "failure_reasons": [
+        "Patched code failed tree-sitter Python syntax parsing.",
+        "AST syntax error: unterminated string literal (detected at line 9) (<unknown>, line 9)",
+        "UniXcoder residual risk 0.58 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 42,
+      "repo_id": "morpheus65535/bazarr",
+      "node_id": "bazarr/app/ui.py::backup_download",
+      "cwe": "Other-CWE",
+      "priority_score": 2.79,
+      "original_vuln_prob": 0.6697,
+      "post_patch_vuln_prob": 0.5506,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 15.25,
+      "failure_reasons": [
+        "Patched code does not define a valid Python function.",
+        "UniXcoder residual risk 0.55 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 43,
+      "repo_id": "gerapy/gerapy",
+      "node_id": "gerapy/server/core/views.py::task_update",
+      "cwe": "Other-CWE",
+      "priority_score": 2.11,
+      "original_vuln_prob": 0.6503,
+      "post_patch_vuln_prob": 0.5562,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 22.314,
+      "failure_reasons": [
+        "Patched code does not define a valid Python function.",
+        "UniXcoder residual risk 0.56 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 44,
+      "repo_id": "netflix/security_monkey",
+      "node_id": "security_monkey/auth/modules.py::RBAC._deny_hook",
+      "cwe": "Other-CWE",
+      "priority_score": 2.1,
+      "original_vuln_prob": 0.4578,
+      "post_patch_vuln_prob": 0.4549,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 25.799,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.45 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 45,
+      "repo_id": "oamg/convert2rhel",
+      "node_id": "convert2rhel/subscription.py::hide_password",
+      "cwe": "Other-CWE",
+      "priority_score": 2.1,
+      "original_vuln_prob": 0.8335,
+      "post_patch_vuln_prob": 0.8182,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 14.552,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.82 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 46,
+      "repo_id": "morpheus65535/bazarr",
+      "node_id": "bazarr/app/ui.py::swaggerui_static",
+      "cwe": "Other-CWE",
+      "priority_score": 1.94,
+      "original_vuln_prob": 0.6509,
+      "post_patch_vuln_prob": 0.496,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 15.343,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.50 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 47,
+      "repo_id": "nexb/scancode.io",
+      "node_id": "scanpipe/pipes/fetch.py::fetch_docker_image",
+      "cwe": "Other-CWE",
+      "priority_score": 1.78,
+      "original_vuln_prob": 0.502,
+      "post_patch_vuln_prob": 0.5015,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 26.972,
+      "failure_reasons": [
+        "Patched code failed tree-sitter Python syntax parsing.",
+        "Function name changed from `fetch_docker_image` to `python_safe_name`.",
+        "Signature parameters changed from ['docker_reference', 'to'] to ['name'].",
+        "AST syntax error: unterminated f-string literal (detected at line 33) (<unknown>, line 33)",
+        "UniXcoder residual risk 0.50 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 48,
+      "repo_id": "its-a-feature/apfell",
+      "node_id": "apfell-docker/app/routes/api_routes.py::apiui_command_help",
+      "cwe": "Other-CWE",
+      "priority_score": 1.77,
+      "original_vuln_prob": 0.4278,
+      "post_patch_vuln_prob": 0.4067,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 21.879,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.41 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 49,
+      "repo_id": "tiredtyrant/flairbot",
+      "node_id": "flair.py::main",
+      "cwe": "Other-CWE",
+      "priority_score": 1.43,
+      "original_vuln_prob": 0.4549,
+      "post_patch_vuln_prob": 0.448,
+      "gate1_passed": true,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 28.02,
+      "failure_reasons": [
+        "UniXcoder residual risk 0.45 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    },
+    {
+      "index": 50,
+      "repo_id": "codingjoe/django-s3file",
+      "node_id": "tests/conftest.py::another_upload_file",
+      "cwe": "Other-CWE",
+      "priority_score": 1.39,
+      "original_vuln_prob": 0.6931,
+      "post_patch_vuln_prob": 0.5939,
+      "gate1_passed": false,
+      "gate2_passed": false,
+      "pass1_verified": false,
+      "verified_safe": false,
+      "attempts": 2,
+      "latency_sec": 18.658,
+      "failure_reasons": [
+        "Patched code does not define a valid Python function.",
+        "UniXcoder residual risk 0.59 exceeds 0.30 (predicted Other-CWE)."
+      ]
+    }
+  ]
+}

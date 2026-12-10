@@ -1,0 +1,72 @@
+[
+  {
+    "chunk_id": "CWE-200_information_exposure.md::0",
+    "source_file": "CWE-200_information_exposure.md",
+    "cwe": "CWE-200",
+    "title": "CWE-200: Exposure of Sensitive Information to an Unauthorized Actor (OWASP A01/A02)",
+    "text": "# CWE-200: Exposure of Sensitive Information to an Unauthorized Actor (OWASP A01/A02)\n\n## Overview\nInformation Exposure happens when Python apps return raw stack traces (`traceback.format_exc()`), internal database exceptions, hardcoded API keys/passwords, or sensitive fields (`password_hash`, `secret_token`) in HTTP responses or logs.\n\n## Vulnerable Anti-Pattern\n```python\nexcept Exception as exc:\n    return {\"error\": traceback.format_exc(), \"db_password\": DB_PASS}, 500\n```\n\n## Mitigation & Secure Python Pattern\n1. Log detailed exceptions internally using `logger.exception(...)` (redacting secrets/tokens), and return generic safe error messages to clients (`{\"error\": \"Internal server error\"}`).\n2. Never hardcode credentials, JWT secrets, or API keys in source code\u2014load them from environment variables (`os.environ.get(...)`).\n3. Explicitly filter/serialize response fields (e.g., Pydantic response models or explicit dict allowlists) rather than returning raw ORM/database rows.\n4. Ensure Flask/Django `DEBUG` mode is disabled in production (`debug=False`)."
+  },
+  {
+    "chunk_id": "CWE-20_input_validation.md::0",
+    "source_file": "CWE-20_input_validation.md",
+    "cwe": "CWE-20",
+    "title": "CWE-20: Improper Input Validation (OWASP A03/A04)",
+    "text": "# CWE-20: Improper Input Validation (OWASP A03/A04)\n\n## Overview\nImproper Input Validation occurs when external request data, headers, XML, URLs (SSRF), or file uploads are processed without validating type, length, range, format, or safe structure\u2014enabling downstream injection, denial of service, XXE, or SSRF.\n\n## Vulnerable Anti-Pattern\n```python\nurl = request.args.get(\"target\")\nresp = requests.get(url)  # Unvalidated SSRF & no timeout\ncount = int(request.args.get(\"count\"))  # Unbounded allocation / crash\n```\n\n## Mitigation & Secure Python Pattern\n1. Validate types, bounds, and formats at entry boundaries using strict schema validation (e.g., `pydantic`, explicit `isinstance`, range checks, regex allowlists).\n2. Enforce explicit timeouts (`timeout=5`) and scheme/host allowlists on outbound `requests` / `httpx` calls, blocking private/loopback IP ranges (`ipaddress.ip_address(...).is_private`).\n3. For XML parsing, replace `xml.etree.ElementTree` / `lxml` defaults with `defusedxml` or explicitly disable entity expansion.\n4. Enforce size limits and safe defaults instead of trusting client-supplied sizes or counts."
+  },
+  {
+    "chunk_id": "CWE-22_path_traversal.md::0",
+    "source_file": "CWE-22_path_traversal.md",
+    "cwe": "CWE-22",
+    "title": "CWE-22: Path Traversal (OWASP A01:2021 Broken Access Control)",
+    "text": "# CWE-22: Path Traversal (OWASP A01:2021 Broken Access Control)\n\n## Overview\nPath Traversal (Directory Traversal) happens when user-controlled filenames or relative paths (`../`, absolute paths, symlinks) are joined or passed directly into `open()`, `os.path.join()`, `shutil`, or `send_file()`, allowing attackers to read or overwrite arbitrary files outside the intended root directory.\n\n## Vulnerable Anti-Pattern\n```python\ntarget = os.path.join(UPLOAD_DIR, filename)\nwith open(target, \"r\") as f:\n    return f.read()\n```\nNote: `os.path.join(\"/srv/uploads\", \"/etc/passwd\")` silently discards `/srv/uploads`!\n\n## Mitigation & Secure Python Pattern\n1. Canonicalize both the base directory and the requested path using `Path.resolve()`.\n2. Strip directory components with `Path(filename).name` when only flat filenames are expected.\n3. Explicitly assert containment using `target.is_relative_to(base_dir)` (Python 3.9+) before opening or serving any file.\n\n```python\nfrom pathlib import Path\n\nBASE_DIR = Path(UPLOAD_DIR).resolve()\nsafe_name = Path(filename).name\ntarget = (BASE_DIR / safe_name).resolve()\nif not target.is_relative_to(BASE_DIR):\n    raise ValueError(\"Path traversal blocked\")\nwith target.open(\"r\", encoding=\"utf-8\") as f:\n    return f.read()\n```"
+  },
+  {
+    "chunk_id": "CWE-264_access_control.md::0",
+    "source_file": "CWE-264_access_control.md",
+    "cwe": "CWE-264",
+    "title": "CWE-264: Permissions, Privileges, and Access Controls (OWASP A01:2021 Broken Access Control)",
+    "text": "# CWE-264: Permissions, Privileges, and Access Controls (OWASP A01:2021 Broken Access Control)\n\n## Overview\nBroken Access Control occurs when routes, API handlers, or internal actions omit authentication checks, fail to verify object-level ownership (IDOR), trust client-supplied role/admin flags, or assign overly permissive file permissions (`0o777`).\n\n## Vulnerable Anti-Pattern\n```python\n@app.route(\"/admin/delete_user/<int:uid>\", methods=[\"POST\"])\ndef delete_user(uid):\n    db.delete_user(uid)\n    return {\"status\": \"deleted\"}\n```\n\n## Mitigation & Secure Python Pattern\n1. Enforce server-side authentication and authorization decorators (`@login_required`, role/permission checks) on every sensitive endpoint.\n2. Verify **object ownership** (`record.owner_id == current_user.id` or `current_user.is_admin`) using server-side session/token identity\u2014never trust `user_id` or `is_admin` sent in request JSON/query parameters.\n3. Use least-privilege file permissions (`0o600` or `0o700`) via `os.chmod` or `tempfile.mkstemp` instead of `0o777`.\n\n```python\n@app.route(\"/admin/delete_user/<int:uid>\", methods=[\"POST\"])\ndef delete_user(uid):\n    user = get_authenticated_user()\n    if not user or not user.is_admin:\n        abort(403)\n    db.delete_user(uid)\n    return {\"status\": \"deleted\"}\n```"
+  },
+  {
+    "chunk_id": "CWE-502_unsafe_deserialization.md::0",
+    "source_file": "CWE-502_unsafe_deserialization.md",
+    "cwe": "CWE-502",
+    "title": "CWE-502: Deserialization of Untrusted Data (OWASP A08:2021 Software and Data Integrity Failures)",
+    "text": "# CWE-502: Deserialization of Untrusted Data (OWASP A08:2021 Software and Data Integrity Failures)\n\n## Overview\nPython `pickle`, `cPickle`, `marshal`, `shelve`, and unsafe `yaml.load()` (`Loader=Loader` / `UnsafeLoader`) execute arbitrary Python bytecode or instantiate arbitrary classes during deserialization, leading directly to Remote Code Execution (RCE).\n\n## Vulnerable Anti-Pattern\n```python\ndata = pickle.loads(user_bytes)\nconfig = yaml.load(raw_yaml, Loader=yaml.Loader)\n```\n\n## Mitigation & Secure Python Pattern\n1. Never call `pickle.loads()`, `pickle.load()`, or `marshal.loads()` on untrusted or network-supplied data; replace with structured data formats like **`json.loads()`**.\n2. Always replace `yaml.load(...)` with **`yaml.safe_load(...)`** (or `SafeLoader`).\n3. Validate deserialized dictionaries against an explicit schema (e.g., `pydantic` or explicit field/type checks).\n\n```python\nimport json, yaml\n\ndata = json.loads(user_text)\nconfig = yaml.safe_load(raw_yaml)\n```"
+  },
+  {
+    "chunk_id": "CWE-601_open_redirect.md::0",
+    "source_file": "CWE-601_open_redirect.md",
+    "cwe": "CWE-601",
+    "title": "CWE-601: URL Redirection to Untrusted Site / Open Redirect (OWASP A01:2021)",
+    "text": "# CWE-601: URL Redirection to Untrusted Site / Open Redirect (OWASP A01:2021)\n\n## Overview\nOpen Redirect occurs when a web endpoint reads a `next`, `redirect_url`, or `return_to` query/form parameter and passes it directly into `redirect()` without verifying that the destination is a safe relative path or an explicitly allowlisted host.\n\n## Vulnerable Anti-Pattern\n```python\nnext_url = request.args.get(\"next\", \"/\")\nreturn redirect(next_url)\n```\nNote: Attackers bypass naive `startswith(\"/\")` checks using protocol-relative URLs like `//evil.com` or `\\\\evil.com`.\n\n## Mitigation & Secure Python Pattern\n1. Parse the URL with `urllib.parse.urlparse()` (rejecting backslashes and control characters).\n2. Allow only **relative paths** where `parsed.scheme == \"\"` and `parsed.netloc == \"\"` and the path starts with a single `/`, OR validate `parsed.netloc` against an explicit `ALLOWED_HOSTS` set with `https`/`http` scheme.\n3. Fall back safely to `\"/\"` if validation fails.\n\n```python\nfrom urllib.parse import urlparse\nfrom flask import redirect\n\nALLOWED_HOSTS = {\"app.example.com\"}\n\ndef safe_redirect_target(raw_url: str) -> str:\n    cleaned = (raw_url or \"/\").replace(\"\\\\\", \"\")\n    parsed = urlparse(cleaned)\n    if not parsed.scheme and not parsed.netloc and cleaned.startswith(\"/\") and not cleaned.startswith(\"//\"):\n        return cleaned\n    if parsed.scheme in {\"http\", \"https\"} and parsed.netloc in ALLOWED_HOSTS:\n        return cleaned\n    return \"/\"\n```"
+  },
+  {
+    "chunk_id": "CWE-78_command_injection.md::0",
+    "source_file": "CWE-78_command_injection.md",
+    "cwe": "CWE-78",
+    "title": "CWE-78: OS Command Injection (OWASP A03:2021 Injection)",
+    "text": "# CWE-78: OS Command Injection (OWASP A03:2021 Injection)\n\n## Overview\nOS Command Injection occurs when untrusted data is passed into system shell interpreters via `os.system()`, `os.popen()`, `subprocess.run(..., shell=True)`, `subprocess.Popen(..., shell=True)`, or `subprocess.call(..., shell=True)`.\n\n## Vulnerable Anti-Pattern\n```python\nos.system(f\"ping -c 1 {host}\")\nsubprocess.run(f\"tar -czf out.tar.gz {user_dir}\", shell=True)\n```\n\n## Mitigation & Secure Python Pattern\n1. Replace `os.system()` and `os.popen()` with `subprocess.run()` using an **argument list** and **`shell=False`** (the default).\n2. Avoid invoking `/bin/sh -c` or `cmd.exe /c` with user-controlled strings.\n3. Prefer pure-Python standard library APIs (`shutil`, `pathlib`, `tarfile`, `zipfile`) instead of spawning external shell utilities.\n4. Validate input values against strict regex/allowlists (e.g., alphanumeric hostnames or allowed subcommands) before passing arguments.\n\n```python\nimport re, subprocess\nif not re.fullmatch(r\"[A-Za-z0-9.-]+\", host):\n    raise ValueError(\"Invalid host\")\nsubprocess.run([\"ping\", \"-c\", \"1\", host], shell=False, check=True)\n```"
+  },
+  {
+    "chunk_id": "CWE-79_xss.md::0",
+    "source_file": "CWE-79_xss.md",
+    "cwe": "CWE-79",
+    "title": "CWE-79: Cross-Site Scripting / XSS (OWASP A03:2021 Injection)",
+    "text": "# CWE-79: Cross-Site Scripting / XSS (OWASP A03:2021 Injection)\n\n## Overview\nXSS occurs in Python web apps when untrusted user input is rendered directly into HTML responses via string concatenation, f-strings, `markupsafe.Markup()`, `render_template_string()`, or `|safe` Jinja2 filters without contextual HTML escaping.\n\n## Vulnerable Anti-Pattern\n```python\nreturn render_template_string(f\"<h1>Hello {username}</h1>\")\nreturn f\"<div class='msg'>{comment}</div>\"\n```\n\n## Mitigation & Secure Python Pattern\n1. Never construct HTML templates dynamically using user input with `render_template_string()`. Use static template files via **`render_template(\"page.html\", username=username)`** with Jinja2 autoescaping enabled.\n2. When building small HTML fragments in Python, escape all untrusted values using **`markupsafe.escape()`** or **`html.escape(val, quote=True)`**.\n3. Validate URLs placed in `href`/`src` attributes to allow only `http://` or `https://` schemes (blocking `javascript:` URIs).\n\n```python\nfrom html import escape\nfrom flask import render_template\n\nsafe_html = f\"<div class='msg'>{escape(comment, quote=True)}</div>\"\n# Or in Flask:\n# return render_template(\"hello.html\", username=username)\n```"
+  },
+  {
+    "chunk_id": "CWE-89_sql_injection.md::0",
+    "source_file": "CWE-89_sql_injection.md",
+    "cwe": "CWE-89",
+    "title": "CWE-89: SQL Injection (OWASP A03:2021 Injection)",
+    "text": "# CWE-89: SQL Injection (OWASP A03:2021 Injection)\n\n## Overview\nSQL Injection occurs when untrusted user input is concatenated, interpolated (f-strings, `%`, `.format()`), or directly embedded into SQL statements passed to database drivers (`sqlite3`, `psycopg2`, `mysql.connector`, `SQLAlchemy text()`).\n\n## Vulnerable Anti-Pattern\n```python\ncursor.execute(f\"SELECT * FROM users WHERE username = '{username}'\")\ncursor.execute(\"SELECT * FROM orders WHERE id = \" + order_id)\n```\n\n## Mitigation & Secure Python Pattern\n1. Always use **parameterized queries (prepared statements)** with placeholders (`?` for `sqlite3`, `%s` for `psycopg2`/`mysql`, `:param` for `sqlalchemy.text()`).\n2. Never pass formatted SQL strings directly to `execute()`, `executemany()`, or ORM `.raw()`.\n3. For dynamic identifiers (column/table names, `ORDER BY`), validate against a strict hardcoded allowlist dictionary or set.\n\n```python\ncursor.execute(\"SELECT * FROM users WHERE username = ?\", (username,))\n```\nFor SQLAlchemy:\n```python\nfrom sqlalchemy import text\nconn.execute(text(\"SELECT * FROM users WHERE username = :u\"), {\"u\": username})\n```"
+  },
+  {
+    "chunk_id": "CWE-94_code_injection.md::0",
+    "source_file": "CWE-94_code_injection.md",
+    "cwe": "CWE-94",
+    "title": "CWE-94: Code Injection (OWASP A03:2021 Injection)",
+    "text": "# CWE-94: Code Injection (OWASP A03:2021 Injection)\n\n## Overview\nCode Injection occurs when untrusted input is passed into dynamic Python execution primitives such as `eval()`, `exec()`, `compile()`, or dynamic `importlib.import_module()` without strict allowlists.\n\n## Vulnerable Anti-Pattern\n```python\nresult = eval(user_expression)\nexec(f\"x = {user_value}\")\n```\n\n## Mitigation & Secure Python Pattern\n1. Replace `eval()` for parsing Python literals (dicts, lists, numbers, strings) with **`ast.literal_eval()`**.\n2. For math/expression evaluation, implement a restricted AST node whitelist parser or safe operator lookup dictionary\u2014never raw `eval()` or `exec()`.\n3. For dynamic plugin/handler dispatch, look up functions in an explicit hardcoded dictionary `ALLOWED_HANDLERS[name]`.\n\n```python\nimport ast\n\nparsed = ast.literal_eval(user_literal)\n```"
+  }
+]
