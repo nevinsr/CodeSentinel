@@ -142,16 +142,19 @@ def _get_palette(theme_mode: str) -> dict[str, str]:
             "stroke": "#D6CEB2",
             "shadow": "#000000",
             "text": "#EAE0BD",
-            "muted": "#A8A08B",
+            "muted": "#B8B094",
             "grid_dot": "#34312A",
             "grid_line": "#2D2A24",
             "tile_bg": "#272521",
             "tile_entry": "#332B19",
+            "tile_entry_fg": "#EAE0BD",
             "leak_red": "#FF3B3B",
             "amber": "#F59E0B",
             "amber_bg": "#3B280D",
             "badge_bg": "#E4BE74",
             "badge_fg": "#111111",
+            "bar_bg": "#272521",
+            "bar_fg": "#EAE0BD",
         }
     return {
         "canvas": "#EAE0BD",
@@ -165,16 +168,19 @@ def _get_palette(theme_mode: str) -> dict[str, str]:
         "stroke": "#111111",
         "shadow": "#111111",
         "text": "#111111",
-        "muted": "#57534E",
+        "muted": "#4A463B",
         "grid_dot": "#D6CEB2",
         "grid_line": "#E5DEC9",
         "tile_bg": "#FFFFFF",
         "tile_entry": "#E4BE74",
+        "tile_entry_fg": "#111111",
         "leak_red": "#DC2626",
         "amber": "#D97706",
         "amber_bg": "#FEF3C7",
         "badge_bg": "#E4BE74",
         "badge_fg": "#111111",
+        "bar_bg": "#E4BE74",
+        "bar_fg": "#111111",
     }
 
 
@@ -367,7 +373,7 @@ def build_exploded_architecture_html(
         ch = 48
 
         if is_tier1:
-            chip_fill, chip_text = pal["tile_entry"], "#111111"
+            chip_fill, chip_text = pal["tile_entry"], pal["tile_entry_fg"]
         elif is_hot:
             chip_fill, chip_text = pal["leak_red"], "#FFFFFF"
         else:
@@ -474,7 +480,7 @@ def build_exploded_architecture_html(
                     prim_lbl = _format_sink_primitive(sinks, p_title)
                     is_hot = nid in highlighted_ids or risk >= 60.0
                     chip_bg = pal["leak_red"] if is_hot else pal["tile_entry"]
-                    chip_fg = "#FFFFFF" if is_hot else "#111111"
+                    chip_fg = "#FFFFFF" if is_hot else pal["tile_entry_fg"]
                     cy_chip = py + 24
                     ch_chip = 36
                     t4_coords[l_idx] = (px + pw / 2, float(cy_chip), float(cy_chip + ch_chip))
@@ -690,8 +696,8 @@ def build_exploded_architecture_html(
   .cs-node:hover rect {{ stroke-width: 2.6px; }}
   .inspector-bar {{
     border-top: 2px solid {pal["stroke"]};
-    background: {pal["badge_bg"]};
-    color: {pal["badge_fg"]};
+    background: {pal["bar_bg"]};
+    color: {pal["bar_fg"]};
     padding: 7px 12px;
     font-size: 12px;
     font-weight: 800;
@@ -885,7 +891,7 @@ def build_pyvis_graph_html(
         if opacity < 1.0:
             font_obj = {"color": dim_font}
         elif is_hot_leak:
-            font_obj = {"color": "#FAF7EE"}
+            font_obj = {"color": "#FFFFFF"}
         elif is_entry or (not is_reach and has_sink):
             font_obj = {"color": "#111111"}
         else:

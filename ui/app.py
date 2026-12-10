@@ -54,23 +54,31 @@ def get_theme_css_vars(theme_label: str) -> dict[str, str]:
             "theme_mode": "dark",
             "bg_canvas": "#141311",
             "card_bg": "#1E1D1A",
+            "subcard_bg": "#272521",
             "border_color": "#D6CEB2",
             "shadow_color": "#000000",
             "text_primary": "#EAE0BD",
+            "text_muted": "#B8B094",
             "btn_primary_bg": "#EAE0BD",
             "btn_primary_fg": "#111111",
             "leak_red": "#FF3B3B",
+            "diff_add_bg": "rgba(74, 222, 128, 0.18)",
+            "diff_del_bg": "rgba(255, 59, 59, 0.20)",
         }
     return {
         "theme_mode": "light",
         "bg_canvas": "#EAE0BD",
         "card_bg": "#FAF7EE",
+        "subcard_bg": "#F3EDD8",
         "border_color": "#111111",
         "shadow_color": "#111111",
         "text_primary": "#111111",
+        "text_muted": "#4A463B",
         "btn_primary_bg": "#111111",
         "btn_primary_fg": "#FAF7EE",
         "leak_red": "#DC2626",
+        "diff_add_bg": "rgba(74, 222, 128, 0.22)",
+        "diff_del_bg": "rgba(220, 38, 38, 0.16)",
     }
 
 
@@ -163,12 +171,19 @@ def _inject_neobrutalist_css(
         :root {{
             --bg-canvas: {tv['bg_canvas']};
             --card-bg: {tv['card_bg']};
+            --subcard-bg: {tv['subcard_bg']};
             --border-color: {tv['border_color']};
             --shadow-color: {tv['shadow_color']};
             --text-primary: {tv['text_primary']};
+            --text-muted: {tv['text_muted']};
             --btn-primary-bg: {tv['btn_primary_bg']};
             --btn-primary-fg: {tv['btn_primary_fg']};
             --leak-red: {tv['leak_red']};
+            --diff-add-bg: {tv['diff_add_bg']};
+            --diff-del-bg: {tv['diff_del_bg']};
+            --text-color: var(--text-primary);
+            --background-color: var(--bg-canvas);
+            --secondary-background-color: var(--card-bg);
         }}
 
         /* 1. Compact Header & Sidebar Spacing */
@@ -179,6 +194,12 @@ def _inject_neobrutalist_css(
             background: transparent !important;
             height: 1.8rem !important;
             min-height: 1.8rem !important;
+        }}
+        header[data-testid="stHeader"] button,
+        header[data-testid="stHeader"] svg,
+        [data-testid="stSidebarCollapseButton"] svg {{
+            color: var(--text-primary) !important;
+            fill: var(--text-primary) !important;
         }}
         [data-testid="stSidebarHeader"] {{
             height: 1.75rem !important;
@@ -198,7 +219,7 @@ def _inject_neobrutalist_css(
             max-width: 100% !important;
         }}
 
-        /* 2. Canvas & Typography */
+        /* 2. Canvas & Typography (forcing native Streamlit widgets off config.toml black) */
         .stApp, [data-testid="stAppViewContainer"] {{
             background-color: var(--bg-canvas) !important;
             color: var(--text-primary) !important;
@@ -208,9 +229,30 @@ def _inject_neobrutalist_css(
             border-right: 3px solid var(--border-color) !important;
             color: var(--text-primary) !important;
         }}
-        .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-        .stApp p, .stApp label, .stApp span, .stApp li {{
-            color: var(--text-primary);
+        .stApp p,
+        .stApp span,
+        .stApp label,
+        .stApp li,
+        .stApp h1,
+        .stApp h2,
+        .stApp h3,
+        .stApp h4,
+        [data-testid="stMarkdownContainer"] *,
+        [data-testid="stWidgetLabel"] *,
+        [data-testid="stMetricValue"],
+        [data-testid="stMetricValue"] *,
+        [data-testid="stMetricLabel"],
+        [data-testid="stMetricLabel"] *,
+        [data-testid="stCaptionContainer"] *,
+        .stCaption {{
+            color: var(--text-primary) !important;
+        }}
+        .stApp .cs-text-muted {{
+            color: var(--text-muted) !important;
+        }}
+        hr {{
+            border-color: var(--border-color) !important;
+            opacity: 0.35 !important;
         }}
 
         /* 3. Strict Neo-Brutalist Card Borders ONLY on st.container(border=True) */
@@ -231,15 +273,83 @@ def _inject_neobrutalist_css(
             border-radius: 8px !important;
         }}
 
-        /* 4. Inputs & Selectboxes */
-        [data-baseweb="select"] > div,
+        /* 4. Inputs, Dropdown Popovers, Tables & Code Blocks */
+        input,
+        textarea,
         [data-baseweb="input"] > div,
-        [data-baseweb="textarea"] > div {{
-            background-color: var(--card-bg) !important;
+        [data-baseweb="textarea"] > div,
+        div[data-baseweb="select"] > div {{
+            background-color: var(--subcard-bg) !important;
+            color: var(--text-primary) !important;
             border: 2px solid var(--border-color) !important;
+        }}
+        div[data-baseweb="select"] span,
+        div[data-baseweb="select"] div,
+        div[data-baseweb="select"] input,
+        input::placeholder,
+        textarea::placeholder {{
+            color: var(--text-primary) !important;
+            -webkit-text-fill-color: var(--text-primary) !important;
+        }}
+        div[data-baseweb="select"] svg {{
+            fill: var(--text-primary) !important;
             color: var(--text-primary) !important;
         }}
-        input, textarea {{
+        ul[data-baseweb="menu"],
+        div[data-baseweb="popover"],
+        div[data-baseweb="popover"] > div,
+        [role="listbox"],
+        [role="option"] {{
+            background-color: var(--subcard-bg) !important;
+            color: var(--text-primary) !important;
+            border-color: var(--border-color) !important;
+        }}
+        [role="option"]:hover,
+        [role="option"][aria-selected="true"] {{
+            background-color: #E4BE74 !important;
+            color: #111111 !important;
+        }}
+        [data-baseweb="tag"] {{
+            background-color: #E4BE74 !important;
+            color: #111111 !important;
+            border: 1.5px solid var(--border-color) !important;
+        }}
+        [data-baseweb="tag"] span,
+        [data-baseweb="tag"] svg {{
+            color: #111111 !important;
+            fill: #111111 !important;
+        }}
+        table,
+        thead,
+        tbody,
+        tr,
+        th,
+        td,
+        [data-testid="stDataFrame"],
+        [data-testid="stDataFrame"] > div,
+        [data-testid="stTable"] {{
+            background-color: var(--card-bg) !important;
+            color: var(--text-primary) !important;
+            border-color: var(--border-color) !important;
+        }}
+        pre,
+        code,
+        [data-testid="stCode"],
+        [data-testid="stCode"] pre,
+        [data-testid="stCode"] code,
+        [data-testid="stCode"] code *,
+        [data-testid="stJson"],
+        [data-testid="stJson"] * {{
+            background-color: var(--subcard-bg) !important;
+            color: var(--text-primary) !important;
+            border-color: var(--border-color) !important;
+        }}
+        .cs-diff-add {{
+            background-color: var(--diff-add-bg) !important;
+            color: var(--text-primary) !important;
+        }}
+        .cs-diff-del {{
+            background-color: var(--diff-del-bg) !important;
             color: var(--text-primary) !important;
         }}
 
@@ -257,9 +367,9 @@ def _inject_neobrutalist_css(
             flex-wrap: wrap;
             gap: 10px;
         }}
-        .cs-status-pill-verified {{
+        .stApp .cs-status-pill-verified {{
             display: inline-block;
-            background-color: #4ADE80;
+            background-color: #4ADE80 !important;
             color: #111111 !important;
             border: 2px solid var(--border-color);
             box-shadow: 3px 3px 0px var(--shadow-color);
@@ -268,9 +378,9 @@ def _inject_neobrutalist_css(
             font-weight: 800;
             font-size: 12px;
         }}
-        .cs-status-pill-cloud {{
+        .stApp .cs-status-pill-cloud {{
             display: inline-block;
-            background-color: #E4BE74;
+            background-color: #E4BE74 !important;
             color: #111111 !important;
             border: 2px solid var(--border-color);
             box-shadow: 3px 3px 0px var(--shadow-color);
@@ -289,9 +399,9 @@ def _inject_neobrutalist_css(
             font-size: 13px;
             color: var(--text-primary) !important;
         }}
-        .cs-fn-pill {{
+        .stApp .cs-fn-pill {{
             display: inline-block;
-            background-color: #E4BE74;
+            background-color: #E4BE74 !important;
             color: #111111 !important;
             border: 2px solid var(--border-color);
             box-shadow: 2px 2px 0px var(--shadow-color);
@@ -301,21 +411,21 @@ def _inject_neobrutalist_css(
             font-size: 12px;
             margin-bottom: 8px;
         }}
-        .cs-badge-pass {{
+        .stApp .cs-badge-pass {{
             display: inline-block;
             padding: 4px 10px;
-            background: #4ADE80;
+            background: #4ADE80 !important;
             color: #111111 !important;
             border: 2px solid var(--border-color);
             box-shadow: 2px 2px 0px var(--shadow-color);
             font-weight: 800;
             font-size: 11.5px;
         }}
-        .cs-badge-fail {{
+        .stApp .cs-badge-fail {{
             display: inline-block;
             padding: 4px 10px;
-            background: var(--leak-red);
-            color: #FAF7EE !important;
+            background: var(--leak-red) !important;
+            color: #FFFFFF !important;
             border: 2px solid var(--border-color);
             box-shadow: 2px 2px 0px var(--shadow-color);
             font-weight: 800;
@@ -323,6 +433,17 @@ def _inject_neobrutalist_css(
         }}
 
         /* 6. Explicit Semantic Button Contrast (forcing inner <p> and <span> colors) */
+        button[kind="secondary"],
+        button[kind="secondary"] p,
+        button[kind="secondary"] span {{
+            background-color: var(--card-bg) !important;
+            color: var(--text-primary) !important;
+            font-weight: 700 !important;
+        }}
+        button[kind="secondary"] {{
+            border: 2px solid var(--border-color) !important;
+            box-shadow: 2px 2px 0px var(--shadow-color) !important;
+        }}
         button[kind="primary"],
         button[kind="primary"] p,
         button[kind="primary"] span {{
@@ -703,7 +824,7 @@ def main() -> None:
         <div class="cs-header-bar">
           <div>
             <span style="font-size:21px;font-weight:900;">🛡️ {scan['target_name']}</span>
-            <span style="margin-left:12px;font-family:monospace;font-size:12.5px;">
+            <span class="cs-text-muted" style="margin-left:12px;font-family:monospace;font-size:12.5px;">
               MODE: <b>{scan['input_mode']}</b> | COMMIT: <b>{scan['commit_hash']}</b>
             </span>
           </div>
