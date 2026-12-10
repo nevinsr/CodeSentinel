@@ -24,13 +24,34 @@ _CWE_SHORT_NAMES = {
 }
 
 
-def _classify_sink_plate(sinks: list[str]) -> str:
+def _classify_sink_plate_idx(sinks: list[str]) -> int:
     joined = " ".join(sinks).lower()
     if any(k in joined for k in ("execute", "raw", "sql")):
-        return "SQL DATABASE"
+        return 0
     if any(k in joined for k in ("os.system", "os.popen", "subprocess")):
-        return "OS SUBPROCESS"
-    return "FILE / CODE EVAL"
+        return 1
+    return 2
+
+
+def _classify_sink_plate(sinks: list[str]) -> str:
+    return ("SQL DATABASE", "OS SUBPROCESS", "FILE / CODE EVAL")[_classify_sink_plate_idx(sinks)]
+
+
+def _format_sink_primitive(sinks: list[str], plate_name: str) -> str:
+    if not sinks:
+        return {
+            "SQL DATABASE": "SQL: cursor.execute()",
+            "OS SUBPROCESS": "OS: subprocess.run()",
+            "FILE / CODE EVAL": "FILE: open()",
+        }[plate_name]
+    raw = str(sinks[0]).strip().rstrip("()")
+    if plate_name == "SQL DATABASE":
+        return f"SQL: {raw}()"
+    if plate_name == "OS SUBPROCESS":
+        return f"OS: {raw}()"
+    if any(tok in raw.lower() for tok in ("open", "path", "file", "read", "write")):
+        return f"FILE: {raw}()"
+    return f"EVAL: {raw}()"
 
 
 def _assign_node_level(node: dict[str, Any]) -> int:
@@ -72,17 +93,16 @@ def _partition_tiers(
 
         if is_entry:
             tier1_ingress.append(n)
-        elif has_sink:
-            if is_reach:
+            if has_sink and is_reach:
                 tier4_sinks.append(n)
-            else:
-                tier3_detached.append(n)
         elif not is_reach or hops < 0:
             tier3_detached.append(n)
-        elif hops == 1 and out_counts.get(nid, 0) > 0:
+        elif hops == 1 and not has_sink and out_counts.get(nid, 0) > 0:
             tier2_dispatch.append(n)
         else:
             tier3_logic.append(n)
+            if has_sink:
+                tier4_sinks.append(n)
 
     for bucket in (tier1_ingress, tier2_dispatch, tier3_logic, tier3_detached, tier4_sinks):
         bucket.sort(key=lambda item: float(item.get("risk_score", 0.0)), reverse=True)
@@ -158,6 +178,60 @@ def _get_palette(theme_mode: str) -> dict[str, str]:
     }
 
 
+def _allocate_exploded_lanes(
+    chain_targets: list[dict[str, Any]],
+    tiers: dict[str, list[dict[str, Any]]],
+    node_map: dict[str, dict[str, Any]],
+) -> tuple[dict[str, int], dict[int, dict[str, Any] | None], dict[int, dict[str, Any] | None], dict[int, dict[str, Any] | None], dict[int, dict[str, Any] | None]]:
+    """Assign up to 3 active chains to vertical lanes (0=SQL, 1=OS, 2=FILE) so arrows never cross."""
+    tier1_ids = {str(n["node_id"]) for n in tiers["tier1"]}
+    tier2_ids = {str(n["node_id"]) for n in tiers["tier2"]}
+    tier3_ids = {str(n["node_id"]) for n in tiers["tier3"]}
+
+    lane_target: dict[int, dict[str, Any] | None] = {0: None, 1: None, 2: None}
+    lane_t1: dict[int, dict[str, Any] | None] = {0: None, 1: None, 2: None}
+    lane_t2: dict[int, dict[str, Any] | None] = {0: None, 1: None, 2: None}
+    lane_t3: dict[int, dict[str, Any] | None] = {0: None, 1: None, 2: None}
+    target_lane_map: dict[str, int] = {}
+
+    for target in chain_targets[:3]:
+        pref = _classify_sink_plate_idx(list(target.get("matched_sinks") or []))
+        if lane_target[pref] is None:
+            chosen = pref
+        else:
+            chosen = next((i for i in (0, 1, 2) if lane_target[i] is None), pref)
+        lane_target[chosen] = target
+        target_lane_map[str(target["node_id"])] = chosen
+
+        path = [str(p) for p in (target.get("attack_path") or [target["node_id"]])]
+        for step_id in path:
+            s_node = node_map.get(step_id)
+            if not s_node:
+                continue
+            if step_id in tier1_ids and lane_t1[chosen] is None:
+                lane_t1[chosen] = s_node
+            elif step_id in tier2_ids and lane_t2[chosen] is None:
+                lane_t2[chosen] = s_node
+            elif step_id in tier3_ids and lane_t3[chosen] is None:
+                lane_t3[chosen] = s_node
+
+    def _fill_remaining(bucket: list[dict[str, Any]], lane_dict: dict[int, dict[str, Any] | None]) -> None:
+        placed = {str(v["node_id"]) for v in lane_dict.values() if v is not None}
+        for item in bucket:
+            if str(item["node_id"]) in placed:
+                continue
+            free = next((i for i in (0, 1, 2) if lane_dict[i] is None), None)
+            if free is None:
+                break
+            lane_dict[free] = item
+            placed.add(str(item["node_id"]))
+
+    _fill_remaining(tiers["tier1"], lane_t1)
+    _fill_remaining(tiers["tier2"], lane_t2)
+    _fill_remaining(tiers["tier3"], lane_t3)
+    return target_lane_map, lane_t1, lane_t2, lane_t3, lane_target
+
+
 def build_exploded_architecture_html(
     scan_record: dict[str, Any],
     selected_finding_id: str | None = None,
@@ -169,7 +243,7 @@ def build_exploded_architecture_html(
     height: str = "640px",
     **kwargs: Any,
 ) -> str:
-    """Render a 4-tier 3D extruded isometric blueprint with outside leader-line callout badges."""
+    """Render a crisp 4-tier 3D extruded isometric blueprint (880x580) with vertical uncrossed lanes."""
     _ = kwargs
     show_dynamic = (
         bool(show_dynamic_calls)
@@ -183,7 +257,6 @@ def build_exploded_architecture_html(
     unresolved = scan_record.get("unresolved_calls", [])
     node_map = {str(n["node_id"]): n for n in nodes}
 
-    # Resolve selected_finding_id -> node_id if passed.
     active_target_nid = selected_chain_node_id
     if not active_target_nid and selected_finding_id:
         match_f = next(
@@ -203,45 +276,55 @@ def build_exploded_architecture_html(
         if filtered:
             chain_targets = filtered
     chain_targets.sort(key=lambda item: float(item.get("risk_score", 0.0)), reverse=True)
-    chain_targets = chain_targets[:5]
+    chain_targets = chain_targets[:3]
 
     highlighted_ids: set[str] = set()
     for t in chain_targets:
         for step_id in t.get("attack_path") or [t["node_id"]]:
             highlighted_ids.add(str(step_id))
 
+    target_lane_map, lane_t1, lane_t2, lane_t3, lane_t4 = _allocate_exploded_lanes(
+        chain_targets, tiers, node_map
+    )
+
+    # 3 aligned vertical lanes inside 576px slabs (x=18..616)
+    lane_x = (26, 216, 406)
+    lane_w = 178
+    lane_cx = (115.0, 305.0, 495.0)
+
     slab_specs = [
-        ("tier1", "TIER 1: PUBLIC SURFACE & HTTP INGRESS", 70, 38, pal["plate_t1"], pal["edge_depth_t1"]),
-        ("tier2", "TIER 2: ROUTING & DISPATCH [AST CALL TREE]", 70, 174, pal["plate"], pal["edge_depth"]),
-        ("tier3", "TIER 3: BUSINESS LOGIC & SERVICE FUNCTIONS", 70, 310, pal["plate"], pal["edge_depth"]),
-        ("tier4", "TIER 4: EXECUTION & SYSTEM SINKS", 70, 448, pal["plate_t4"], pal["edge_depth_t4"]),
+        ("tier1", "TIER 1: PUBLIC SURFACE & HTTP INGRESS", 18, 26, 82, pal["plate_t1"], pal["edge_depth_t1"]),
+        ("tier2", "TIER 2: ROUTING & DISPATCH [AST CALL TREE]", 18, 148, 68, pal["plate"], pal["edge_depth"]),
+        ("tier3", "TIER 3: BUSINESS LOGIC & SERVICE FUNCTIONS", 18, 258, 84, pal["plate"], pal["edge_depth"]),
+        ("tier4", "TIER 4: EXECUTION & SYSTEM SINKS", 18, 384, 96, pal["plate_t4"], pal["edge_depth_t4"]),
     ]
 
-    chip_coords: dict[str, tuple[float, float]] = {}
     svg_elements: list[str] = []
 
-    # Vertical dashed alignment guides linking all 4 stacked slabs.
-    for gx in (165, 315, 465, 615):
+    # Vertical dashed alignment guides linking all 4 stacked slabs down the 3 lane centers.
+    for cx_guide in lane_cx:
         svg_elements.append(
-            f'<line x1="{gx}" y1="54" x2="{gx - 34}" y2="548" '
-            f'stroke="{pal["muted"]}" stroke-width="1.2" stroke-dasharray="5,5" opacity="0.55" />'
+            f'<line x1="{cx_guide:.0f}" y1="34" x2="{cx_guide:.0f}" y2="492" '
+            f'stroke="{pal["muted"]}" stroke-width="1.2" stroke-dasharray="5,5" opacity="0.5" />'
         )
 
-    for key, title, x, y, fill_top, fill_side in slab_specs:
-        w = 640
-        h = 92
-        skew = 40
-        depth = 8
+    t1_coords: dict[str, tuple[float, float]] = {}
+    t2_coords: dict[str, tuple[float, float, float]] = {}
+    t3_coords: dict[str, tuple[float, float, float]] = {}
+    t4_coords: dict[int, tuple[float, float, float]] = {}
 
+    def _draw_slab(key: str, title: str, x: int, y: int, h: int, fill_top: str, fill_side: str) -> None:
+        w = 576
+        skew = 22
+        depth = 8
         ax, ay = x + skew, y
         bx, by = x + skew + w, y
         cx, cy = x + w, y + h
         dx, dy = x, y + h
 
-        # Clean isometric shadow + 8px extruded bottom/side slab edge.
         svg_elements.append(
             f'<polygon points="{ax+4},{ay+depth+4} {bx+4},{by+depth+4} {cx+4},{cy+depth+4} {dx+4},{dy+depth+4}" '
-            f'fill="{pal["shadow"]}" opacity="0.22" />'
+            f'fill="{pal["shadow"]}" opacity="0.2" />'
         )
         svg_elements.append(
             f'<polygon points="{dx},{dy} {cx},{cy} {cx},{cy+depth} {dx},{dy+depth}" '
@@ -255,9 +338,7 @@ def build_exploded_architecture_html(
             f'<polygon points="{ax},{ay} {bx},{by} {cx},{cy} {dx},{dy}" '
             f'fill="{fill_top}" stroke="{pal["stroke"]}" stroke-width="2" />'
         )
-
-        # Subtle isometric grid lines inside each slab top surface.
-        for g_off in range(90, w, 110):
+        for g_off in (100, 210, 320, 430, 530):
             svg_elements.append(
                 f'<line x1="{ax + g_off}" y1="{ay}" x2="{dx + g_off}" y2="{dy}" '
                 f'stroke="{pal["grid_line"]}" stroke-width="1" />'
@@ -266,140 +347,211 @@ def build_exploded_architecture_html(
             f'<line x1="{x + skew * 0.5}" y1="{y + h * 0.5}" x2="{x + skew * 0.5 + w}" y2="{y + h * 0.5}" '
             f'stroke="{pal["grid_line"]}" stroke-width="1" />'
         )
-
-        # Clean light/dark Neo-Brutalist label tag (replacing heavy solid black rectangles).
-        tag_w = min(380, int(len(title) * 7.1 + 22))
+        tag_w = min(500, int(len(title) * 8.4 + 26))
         svg_elements.append(
-            f'<rect x="{ax + 12}" y="{ay - 12}" width="{tag_w}" height="21" '
-            f'fill="{pal["badge_bg"]}" stroke="{pal["stroke"]}" stroke-width="1.6" />'
+            f'<rect x="{ax + 8}" y="{ay - 15}" width="{tag_w}" height="24" '
+            f'fill="{pal["badge_bg"]}" stroke="{pal["stroke"]}" stroke-width="1.8" />'
         )
         svg_elements.append(
-            f'<text x="{ax + 21}" y="{ay + 2.5}" fill="{pal["badge_fg"]}" font-size="10.5" '
-            'font-weight="800" font-family="monospace" letter-spacing="0.4">'
+            f'<text x="{ax + 18}" y="{ay + 1.5}" fill="{pal["badge_fg"]}" font-size="13" '
+            'font-weight="800" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" letter-spacing="0.4">'
             f"{html_lib.escape(title)}</text>"
         )
 
-        bucket = tiers[key]
-        if key == "tier2" and not bucket:
-            cx_mid = x + skew / 2 + 285
-            cy_mid = y + 48
-            svg_elements.append(
-                f'<rect x="{cx_mid - 155}" y="{cy_mid - 16}" width="310" height="32" '
-                f'fill="{pal["tile_bg"]}" stroke="{pal["stroke"]}" stroke-width="1.6" stroke-dasharray="5,3" />'
-            )
-            svg_elements.append(
-                f'<text x="{cx_mid}" y="{cy_mid + 4}" text-anchor="middle" fill="{pal["text"]}" '
-                'font-size="10.5" font-weight="700" font-family="monospace">'
-                "DIRECT AST CALL-TREE DISPATCH BRIDGE</text>"
-            )
-        elif key == "tier4":
-            plates = [
-                ("SQL DATABASE", x + 28, y + 18, 186),
-                ("OS SUBPROCESS", x + 230, y + 18, 186),
-                ("FILE / CODE EVAL", x + 432, y + 18, 186),
-            ]
-            by_plate: dict[str, list[dict[str, Any]]] = {p[0]: [] for p in plates}
-            for s_node in bucket:
-                by_plate[_classify_sink_plate(list(s_node.get("matched_sinks") or []))].append(s_node)
+    def _draw_lane_node(item: dict[str, Any], lane_i: int, cy_chip: int, is_tier1: bool = False) -> None:
+        nid = str(item["node_id"])
+        risk = float(item.get("risk_score", 0.0))
+        cwe = str(item.get("predicted_cwe", "Other-CWE"))
+        is_hot = nid in highlighted_ids or (bool(item.get("is_reachable")) and risk >= 60.0)
+        lx = lane_x[lane_i]
+        ch = 48
 
-            for p_title, px, py, pw in plates:
+        if is_tier1:
+            chip_fill, chip_text = pal["tile_entry"], "#111111"
+        elif is_hot:
+            chip_fill, chip_text = pal["leak_red"], "#FFFFFF"
+        else:
+            chip_fill, chip_text = pal["tile_bg"], pal["text"]
+
+        opacity_attr = (
+            'opacity="0.22"'
+            if (
+                (active_target_nid and nid not in highlighted_ids)
+                or (leak_flows_only and nid not in highlighted_ids)
+            )
+            else 'opacity="1"'
+        )
+        tip = html_lib.escape(
+            f"{nid} | Risk: {risk:.1f}/100 ({item.get('severity', 'LOW')}) | {cwe} | Hops: {item.get('hops', -1)}"
+        )
+        label = _short_fn_label(item, 21)
+        sub_txt = f"Risk {risk:.0f} | {cwe}"
+        cx_mid = lx + lane_w / 2
+        svg_elements.append(
+            f'<g class="cs-node" data-tip="{tip}" {opacity_attr}>'
+            f'<rect x="{lx + 3}" y="{cy_chip + 3}" width="{lane_w}" height="{ch}" fill="{pal["shadow"]}" opacity="0.35" />'
+            f'<rect x="{lx}" y="{cy_chip}" width="{lane_w}" height="{ch}" '
+            f'fill="{chip_fill}" stroke="{pal["stroke"]}" stroke-width="2" />'
+            f'<text x="{cx_mid:.1f}" y="{cy_chip + 20}" text-anchor="middle" fill="{chip_text}" '
+            'font-size="13" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">'
+            f"{html_lib.escape(label)}</text>"
+            f'<text x="{cx_mid:.1f}" y="{cy_chip + 38}" text-anchor="middle" fill="{chip_text}" '
+            'font-size="11" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif">'
+            f"{html_lib.escape(sub_txt)}</text></g>"
+        )
+
+    # Render Slabs 1, 2, 3, 4 cleanly
+    for key, title, x, y, h, fill_top, fill_side in slab_specs:
+        _draw_slab(key, title, x, y, h, fill_top, fill_side)
+        if key == "tier1":
+            has_any_t1 = any(lane_t1[i] is not None for i in (0, 1, 2))
+            if not has_any_t1:
                 svg_elements.append(
-                    f'<rect x="{px}" y="{py}" width="{pw}" height="64" '
+                    f'<text x="{x + 36}" y="{y + 48}" fill="{pal["muted"]}" font-size="13" '
+                    'font-weight="700" font-family="monospace">0 Explicit Entry Routes</text>'
+                )
+            for l_idx in (0, 1, 2):
+                item = lane_t1[l_idx]
+                if item is not None:
+                    _draw_lane_node(item, l_idx, y + 18, is_tier1=True)
+                    t1_coords[str(item["node_id"])] = (lane_cx[l_idx], float(y + 18 + 48))
+        elif key == "tier2":
+            for l_idx in (0, 1, 2):
+                item = lane_t2[l_idx]
+                if item is not None:
+                    _draw_lane_node(item, l_idx, y + 13, is_tier1=False)
+                    t2_coords[str(item["node_id"])] = (lane_cx[l_idx], float(y + 13), float(y + 13 + 48))
+        elif key == "tier3":
+            has_any_t3 = any(lane_t3[i] is not None for i in (0, 1, 2))
+            if not has_any_t3:
+                svg_elements.append(
+                    f'<text x="{x + 36}" y="{y + 50}" fill="{pal["muted"]}" font-size="13" '
+                    'font-weight="700" font-family="monospace">Direct Entry-to-Sink Execution (0 Intermediate Helpers)</text>'
+                )
+            for l_idx in (0, 1, 2):
+                item = lane_t3[l_idx]
+                if item is not None:
+                    _draw_lane_node(item, l_idx, y + 19, is_tier1=False)
+                    t3_coords[str(item["node_id"])] = (lane_cx[l_idx], float(y + 19), float(y + 19 + 48))
+        elif key == "tier4":
+            plate_defs = [
+                ("SQL DATABASE", 0),
+                ("OS SUBPROCESS", 1),
+                ("FILE / CODE EVAL", 2),
+            ]
+            for p_title, l_idx in plate_defs:
+                px = lane_x[l_idx]
+                py = y + 16
+                pw = lane_w
+                ph = 68
+                svg_elements.append(
+                    f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" '
                     f'fill="{pal["tile_bg"]}" stroke="{pal["stroke"]}" stroke-width="1.8" />'
                 )
                 svg_elements.append(
-                    f'<text x="{px + 8}" y="{py + 14}" fill="{pal["text"]}" font-size="9.5" '
-                    'font-weight="800" font-family="monospace">'
+                    f'<text x="{px + pw / 2:.1f}" y="{py + 17}" text-anchor="middle" fill="{pal["text"]}" font-size="11.5" '
+                    'font-weight="800" font-family="ui-sans-serif, system-ui, sans-serif">'
                     f"{p_title}</text>"
                 )
-                items = by_plate[p_title][:2]
-                if not items:
+                target_item = lane_t4[l_idx]
+                if target_item is None:
+                    # Also check if any non-selected reachable tier4 sink sits in this plate category
+                    fallback_items = [
+                        s for s in tiers["tier4"]
+                        if _classify_sink_plate_idx(list(s.get("matched_sinks") or [])) == l_idx
+                    ]
+                    target_item = fallback_items[0] if fallback_items else None
+                if target_item is None:
                     svg_elements.append(
-                        f'<text x="{px + 8}" y="{py + 40}" fill="{pal["muted"]}" font-size="9.5" '
-                        'font-family="monospace">No reachable sinks</text>'
+                        f'<text x="{px + pw / 2:.1f}" y="{py + 46}" text-anchor="middle" fill="{pal["muted"]}" font-size="11.5" '
+                        'font-weight="600" font-family="ui-sans-serif, system-ui, sans-serif">No reachable sinks</text>'
                     )
-                for i_idx, item in enumerate(items):
-                    nid = str(item["node_id"])
-                    risk = float(item.get("risk_score", 0.0))
-                    cwe = str(item.get("predicted_cwe", "Other-CWE"))
+                else:
+                    nid = str(target_item["node_id"])
+                    risk = float(target_item.get("risk_score", 0.0))
+                    cwe = str(target_item.get("predicted_cwe", "Other-CWE"))
+                    sinks = list(target_item.get("matched_sinks") or [])
+                    prim_lbl = _format_sink_primitive(sinks, p_title)
                     is_hot = nid in highlighted_ids or risk >= 60.0
                     chip_bg = pal["leak_red"] if is_hot else pal["tile_entry"]
-                    chip_fg = "#FAF7EE" if is_hot else "#111111"
-                    cy_chip = py + 22 + i_idx * 19
-                    chip_coords[nid] = (px + pw / 2, cy_chip + 8)
-                    lbl = f"{_short_fn_label(item, 14)} ({risk:.0f})"
+                    chip_fg = "#FFFFFF" if is_hot else "#111111"
+                    cy_chip = py + 24
+                    ch_chip = 36
+                    t4_coords[l_idx] = (px + pw / 2, float(cy_chip), float(cy_chip + ch_chip))
+                    opacity_attr_t4 = (
+                        'opacity="0.22"'
+                        if (
+                            (active_target_nid and nid not in highlighted_ids)
+                            or (leak_flows_only and nid not in highlighted_ids)
+                        )
+                        else 'opacity="1"'
+                    )
                     tip = html_lib.escape(
-                        f"{nid} | Risk: {risk:.1f}/100 | {cwe} | Sinks: {', '.join(item.get('matched_sinks') or [])}"
+                        f"{nid} | Risk: {risk:.1f}/100 | {cwe} | Sink: {prim_lbl}"
                     )
                     svg_elements.append(
-                        f'<g class="cs-node" data-tip="{tip}">'
-                        f'<rect x="{px + 6}" y="{cy_chip}" width="{pw - 12}" height="17" '
-                        f'fill="{chip_bg}" stroke="{pal["stroke"]}" stroke-width="1.4" />'
-                        f'<text x="{px + 11}" y="{cy_chip + 12}" fill="{chip_fg}" '
-                        'font-size="9.5" font-weight="700" font-family="monospace">'
-                        f"{html_lib.escape(lbl)}</text></g>"
+                        f'<g class="cs-node" data-tip="{tip}" {opacity_attr_t4}>'
+                        f'<rect x="{px + 6}" y="{cy_chip}" width="{pw - 12}" height="{ch_chip}" '
+                        f'fill="{chip_bg}" stroke="{pal["stroke"]}" stroke-width="1.6" />'
+                        f'<text x="{px + pw / 2:.1f}" y="{cy_chip + 22}" text-anchor="middle" fill="{chip_fg}" '
+                        'font-size="12" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">'
+                        f"{html_lib.escape(prim_lbl[:22])}</text></g>"
                     )
-        else:
-            shown = bucket[:4]
-            if not shown:
-                msg = "0 Explicit Entry Routes" if key == "tier1" else "0 Intermediate Service Helpers"
-                svg_elements.append(
-                    f'<text x="{x + skew + 22}" y="{y + 52}" fill="{pal["muted"]}" font-size="10.5" '
-                    'font-weight="600" font-family="monospace">'
-                    f"{msg}</text>"
-                )
-            for idx, item in enumerate(shown):
-                nid = str(item["node_id"])
-                risk = float(item.get("risk_score", 0.0))
-                cwe = str(item.get("predicted_cwe", "Other-CWE"))
-                is_hot = nid in highlighted_ids or (bool(item.get("is_reachable")) and risk >= 60.0)
-                chip_w = 142
-                cx_chip = x + 36 + idx * 150
-                cy_chip = y + 30
-                chip_coords[nid] = (cx_chip + chip_w / 2, cy_chip + 19)
 
-                if is_hot and key != "tier1":
-                    chip_fill, chip_text = pal["leak_red"], "#FAF7EE"
-                elif key == "tier1":
-                    chip_fill, chip_text = pal["tile_entry"], "#111111"
-                else:
-                    chip_fill, chip_text = pal["tile_bg"], pal["text"]
+    # Straight uncrossed vertical red exploit arrows across Tiers 1 -> 2 -> 3 -> 4
+    for target_node in chain_targets:
+        t_nid = str(target_node["node_id"])
+        l_idx = target_lane_map.get(t_nid, 0)
+        path = [str(p) for p in (target_node.get("attack_path") or [t_nid])]
 
-                opacity_attr = (
-                    'opacity="0.22"'
-                    if (
-                        (active_target_nid and nid not in highlighted_ids)
-                        or (leak_flows_only and nid not in highlighted_ids)
-                    )
-                    else 'opacity="1"'
-                )
-                tip = html_lib.escape(
-                    f"{nid} | Risk: {risk:.1f}/100 ({item.get('severity', 'LOW')}) | {cwe} | Hops: {item.get('hops', -1)}"
-                )
-                svg_elements.append(
-                    f'<g class="cs-node" data-tip="{tip}" {opacity_attr}>'
-                    f'<rect x="{cx_chip+2}" y="{cy_chip+2}" width="{chip_w}" height="38" fill="{pal["shadow"]}" opacity="0.35" />'
-                    f'<rect x="{cx_chip}" y="{cy_chip}" width="{chip_w}" height="38" '
-                    f'fill="{chip_fill}" stroke="{pal["stroke"]}" stroke-width="1.8" />'
-                    f'<text x="{cx_chip + 8}" y="{cy_chip + 15}" fill="{chip_text}" '
-                    'font-size="10.5" font-weight="800" font-family="monospace">'
-                    f"{html_lib.escape(_short_fn_label(item, 17))}</text>"
-                    f'<text x="{cx_chip + 8}" y="{cy_chip + 30}" fill="{chip_text}" '
-                    'font-size="9" font-weight="600" font-family="monospace">'
-                    f"Risk {risk:.0f} | {html_lib.escape(cwe)}</text></g>"
-                )
-            if len(bucket) > 4:
-                svg_elements.append(
-                    f'<text x="{x + 36}" y="{y + 84}" fill="{pal["text"]}" font-size="9.5" '
-                    'font-weight="700" font-family="monospace">'
-                    f"+{len(bucket) - 4} additional functions in {key.upper()}</text>"
-                )
+        t1_pt = next((t1_coords[s] for s in path if s in t1_coords), None)
+        t2_span = next((t2_coords[s] for s in path if s in t2_coords), None)
+        t3_span = next((t3_coords[s] for s in path if s in t3_coords), None)
+        t4_span = t4_coords.get(l_idx)
 
-    # Detached dashed sub-assembly on the right for unreachable (0-hop / isolated) functions.
+        def _draw_arrow_seg(x1: float, y1: float, x2: float, y2: float) -> None:
+            if abs(x1 - x2) < 1.5:
+                d_str = f"M {x1:.1f} {y1:.1f} L {x2:.1f} {y2:.1f}"
+            else:
+                mid_y = (y1 + y2) / 2
+                d_str = f"M {x1:.1f} {y1:.1f} C {x1:.1f} {mid_y:.1f}, {x2:.1f} {mid_y:.1f}, {x2:.1f} {y2:.1f}"
+            svg_elements.append(
+                f'<path d="{d_str}" fill="none" stroke="{pal["leak_red"]}" stroke-width="3.2" '
+                'marker-end="url(#cs-arrow-red)" />'
+            )
+
+        cur_x: float | None = t1_pt[0] if t1_pt else None
+        cur_y: float | None = t1_pt[1] if t1_pt else None
+        if t2_span is not None:
+            if cur_x is not None and cur_y is not None:
+                _draw_arrow_seg(cur_x, cur_y, t2_span[0], t2_span[1] - 2)
+            cur_x, cur_y = t2_span[0], t2_span[2]
+        if t3_span is not None:
+            if cur_x is not None and cur_y is not None:
+                _draw_arrow_seg(cur_x, cur_y, t3_span[0], t3_span[1] - 2)
+            cur_x, cur_y = t3_span[0], t3_span[2]
+        if t4_span is not None and cur_x is not None and cur_y is not None:
+            _draw_arrow_seg(cur_x, cur_y, t4_span[0], t4_span[1] - 2)
+
+    # Render Tier 2 dispatch bridge badge AFTER vertical arrows so text stays 100% crisp & uncrossed
+    if not tiers["tier2"]:
+        cx_mid = 306
+        cy_mid = 182
+        svg_elements.append(
+            f'<rect x="{cx_mid - 165}" y="{cy_mid - 14}" width="330" height="28" '
+            f'fill="{pal["tile_bg"]}" stroke="{pal["stroke"]}" stroke-width="1.8" stroke-dasharray="5,3" />'
+        )
+        svg_elements.append(
+            f'<text x="{cx_mid}" y="{cy_mid + 5}" text-anchor="middle" fill="{pal["text"]}" '
+            'font-size="11.5" font-weight="800" font-family="ui-sans-serif, system-ui, sans-serif">'
+            "DIRECT AST CALL-TREE DISPATCH BRIDGE</text>"
+        )
+
+    # Detached dashed sub-assembly on the right for unreachable (0-hop / dead) functions.
     detached_nodes = tiers["detached"]
-    dx_box, dy_box, dw_box, dh_box = 785, 225, 305, 195
+    dx_box, dy_box, dw_box, dh_box = 632, 156, 235, 238
     svg_elements.append(
-        f'<line x1="710" y1="355" x2="{dx_box}" y2="{dy_box + 85}" '
+        f'<line x1="596" y1="295" x2="{dx_box}" y2="{dy_box + 100}" '
         f'stroke="{pal["stroke"]}" stroke-width="1.8" stroke-dasharray="6,4" />'
     )
     svg_elements.append(
@@ -407,112 +559,93 @@ def build_exploded_architecture_html(
         f'fill="{pal["plate"]}" stroke="{pal["stroke"]}" stroke-width="2" stroke-dasharray="8,5" />'
     )
     svg_elements.append(
-        f'<rect x="{dx_box}" y="{dy_box - 14}" width="278" height="21" '
-        f'fill="{pal["badge_bg"]}" stroke="{pal["stroke"]}" stroke-width="1.6" />'
+        f'<rect x="{dx_box - 6}" y="{dy_box - 16}" width="246" height="24" '
+        f'fill="{pal["badge_bg"]}" stroke="{pal["stroke"]}" stroke-width="1.8" />'
     )
     svg_elements.append(
-        f'<text x="{dx_box + 8}" y="{dy_box}" fill="{pal["badge_fg"]}" font-size="10" font-weight="800" font-family="monospace">'
+        f'<text x="{dx_box + 117}" y="{dy_box}" text-anchor="middle" fill="{pal["badge_fg"]}" font-size="10.8" font-weight="800" font-family="ui-sans-serif, system-ui, sans-serif">'
         "DETACHED: UNREACHABLE (0-HOP / DEAD)</text>"
     )
 
     detached_dim_attr = 'opacity="0.2"' if leak_flows_only else 'opacity="1"'
     if not detached_nodes:
         svg_elements.append(
-            f'<text x="{dx_box + 14}" y="{dy_box + 44}" fill="{pal["muted"]}" font-size="10" font-family="monospace">'
-            "No detached unreachable functions.</text>"
+            f'<text x="{dx_box + 14}" y="{dy_box + 46}" fill="{pal["muted"]}" font-size="11.5" font-family="ui-sans-serif, system-ui, sans-serif">'
+            "No detached functions.</text>"
         )
     else:
-        for idx, dnode in enumerate(detached_nodes[:5]):
+        for idx, dnode in enumerate(detached_nodes[:4]):
             nid = str(dnode["node_id"])
             has_sink = bool(dnode.get("has_sensitive_sink", False))
             risk = float(dnode.get("risk_score", 0.0))
             cwe = str(dnode.get("predicted_cwe", "Other-CWE"))
             fill_d = pal["amber_bg"] if has_sink else pal["tile_bg"]
             border_d = pal["amber"] if has_sink else pal["muted"]
-            cy_d = dy_box + 18 + idx * 33
+            cy_d = dy_box + 18 + idx * 50
             tip = html_lib.escape(
-                f"{nid} | UNREACHABLE (hops=-1) | Risk: {risk:.1f}/100 | {cwe}"
+                f"{nid} | UNREACHABLE (0 hops) | Risk: {risk:.1f}/100 | {cwe}"
             )
             tag = "DEAD SINK" if has_sink else "ISOLATED"
+            fn_lbl = _short_fn_label(dnode, 22)
             svg_elements.append(
                 f'<g class="cs-node" data-tip="{tip}" {detached_dim_attr}>'
-                f'<rect x="{dx_box + 12}" y="{cy_d}" width="{dw_box - 24}" height="27" '
-                f'fill="{fill_d}" stroke="{border_d}" stroke-width="1.6" stroke-dasharray="4,2" />'
-                f'<text x="{dx_box + 20}" y="{cy_d + 17}" fill="{pal["text"]}" font-size="9.5" font-weight="700" font-family="monospace">'
-                f"[{tag}] {_short_fn_label(dnode, 16)} ({risk:.0f})</text></g>"
+                f'<rect x="{dx_box + 10}" y="{cy_d}" width="{dw_box - 20}" height="43" '
+                f'fill="{fill_d}" stroke="{border_d}" stroke-width="1.8" stroke-dasharray="4,2" />'
+                f'<text x="{dx_box + 18}" y="{cy_d + 18}" fill="{pal["text"]}" font-size="12" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">'
+                f"{html_lib.escape(fn_lbl)}</text>"
+                f'<text x="{dx_box + 18}" y="{cy_d + 35}" fill="{pal["muted"]}" font-size="10.5" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif">'
+                f"0 hops | {tag} | Risk {risk:.0f}</text></g>"
             )
-        if len(detached_nodes) > 5:
+        if len(detached_nodes) > 4:
             svg_elements.append(
-                f'<text x="{dx_box + 14}" y="{dy_box + dh_box - 8}" fill="{pal["muted"]}" font-size="9" font-weight="700" font-family="monospace">'
-                f"+{len(detached_nodes) - 5} more unreachable functions</text>"
+                f'<text x="{dx_box + 12}" y="{dy_box + dh_box - 8}" fill="{pal["muted"]}" font-size="10.5" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif">'
+                f"+{len(detached_nodes) - 4} more unreachable</text>"
             )
 
-    # Vivid red exploit flow streams + outside callout badges with clean leader lines!
-    # Bottom slots (y=585..640) and right slots (x=785, y=450..570) sit strictly outside Tier 4 edges.
-    bottom_callout_slots = [(80, 588), (395, 588), (80, 624), (395, 624)]
-    right_callout_slots = [(785, 456), (785, 496), (785, 536)]
+    # Bottom CWE Callout Badges aligned to each target lane (width=255, height=30, white bold 12.5px text)
+    bottom_badge_x = (22, 294, 566)
+    badge_y = 524
+    badge_w = 255
+    badge_h = 30
 
-    for chain_idx, target_node in enumerate(chain_targets):
-        path = [str(p) for p in (target_node.get("attack_path") or [target_node["node_id"]])]
-        points: list[tuple[float, float]] = []
-        for step_id in path:
-            if step_id in chip_coords:
-                points.append(chip_coords[step_id])
-            elif step_id in node_map:
-                lvl = _assign_node_level(node_map[step_id])
-                points.append((250.0 + chain_idx * 75.0, 78.0 + lvl * 136.0))
+    for target_node in chain_targets:
+        t_nid = str(target_node["node_id"])
+        l_idx = target_lane_map.get(t_nid, 0)
+        bx = bottom_badge_x[l_idx]
+        by = badge_y
+        lx_end = bx + badge_w / 2
 
-        if len(points) >= 2:
-            for seg_i in range(len(points) - 1):
-                x1, y1 = points[seg_i]
-                x2, y2 = points[seg_i + 1]
-                mid_y = (y1 + y2) / 2
-                d_path = f"M {x1:.1f} {y1:.1f} C {x1:.1f} {mid_y:.1f}, {x2:.1f} {mid_y:.1f}, {x2:.1f} {y2:.1f}"
-                svg_elements.append(
-                    f'<path d="{d_path}" fill="none" stroke="{pal["leak_red"]}" stroke-width="3.4" '
-                    'marker-end="url(#cs-arrow-red)" />'
-                )
-
-        # Anchor leader line from target sink node to an external callout badge outside bottom/right edges.
-        sx, sy = points[-1] if points else (360.0, 510.0)
-        badge_txt = _format_cwe_badge(target_node)
-        badge_w = min(295, max(205, int(len(badge_txt) * 6.5 + 20)))
-
-        if chain_idx < len(bottom_callout_slots):
-            bx, by = bottom_callout_slots[chain_idx]
-            lx_end, ly_end = bx + badge_w / 2, by
-            elbow_y = 562 + (chain_idx % 2) * 10
-            leader_d = f"M {sx:.1f} {sy:.1f} L {sx:.1f} {elbow_y:.1f} L {lx_end:.1f} {elbow_y:.1f} L {lx_end:.1f} {ly_end:.1f}"
+        if l_idx in t4_coords:
+            sx, _, sy = t4_coords[l_idx]
         else:
-            r_idx = min(len(right_callout_slots) - 1, chain_idx - len(bottom_callout_slots))
-            bx, by = right_callout_slots[r_idx]
-            lx_end, ly_end = bx, by + 13
-            elbow_x = 746 + r_idx * 10
-            leader_d = f"M {sx:.1f} {sy:.1f} L {elbow_x:.1f} {sy:.1f} L {elbow_x:.1f} {ly_end:.1f} L {lx_end:.1f} {ly_end:.1f}"
+            sx, sy = lane_cx[l_idx], 468.0
+        elbow_y = 498.0
+        leader_d = f"M {sx:.1f} {sy:.1f} L {sx:.1f} {elbow_y:.1f} L {lx_end:.1f} {elbow_y:.1f} L {lx_end:.1f} {by:.1f}"
+        badge_txt = _format_cwe_badge(target_node)
 
         svg_elements.append(
             f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="4" fill="{pal["leak_red"]}" stroke="{pal["stroke"]}" stroke-width="1.2" />'
-            f'<path d="{leader_d}" fill="none" stroke="{pal["leak_red"]}" stroke-width="1.8" stroke-dasharray="4,2" />'
-            f'<rect x="{bx + 2}" y="{by + 2}" width="{badge_w}" height="25" fill="{pal["shadow"]}" opacity="0.45" />'
-            f'<rect x="{bx}" y="{by}" width="{badge_w}" height="25" fill="{pal["leak_red"]}" stroke="{pal["stroke"]}" stroke-width="1.8" />'
-            f'<text x="{bx + 10}" y="{by + 16}" fill="#FAF7EE" font-size="9.5" font-weight="800" font-family="monospace">'
+            f'<path d="{leader_d}" fill="none" stroke="{pal["leak_red"]}" stroke-width="2" stroke-dasharray="4,2" />'
+            f'<rect x="{bx + 3}" y="{by + 3}" width="{badge_w}" height="{badge_h}" fill="{pal["shadow"]}" opacity="0.45" />'
+            f'<rect x="{bx}" y="{by}" width="{badge_w}" height="{badge_h}" fill="{pal["leak_red"]}" stroke="{pal["stroke"]}" stroke-width="2" />'
+            f'<text x="{lx_end:.1f}" y="{by + 19.5}" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="700" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif">'
             f"{html_lib.escape(badge_txt)}</text>"
         )
 
     if show_dynamic and unresolved:
-        ux, uy, uw, uh = 785, 572, 305, 90
+        ux, uy, uw, uh = 632, 412, 235, 92
         svg_elements.append(
-            f'<rect x="{ux}" y="{uy}" width="{uw}" height="{uh}" fill="{pal["plate"]}" stroke="{pal["muted"]}" stroke-width="1.6" stroke-dasharray="5,4" />'
+            f'<rect x="{ux}" y="{uy}" width="{uw}" height="{uh}" fill="{pal["plate"]}" stroke="{pal["muted"]}" stroke-width="1.8" stroke-dasharray="5,4" />'
         )
         svg_elements.append(
-            f'<text x="{ux + 10}" y="{uy + 16}" fill="{pal["text"]}" font-size="9.5" font-weight="800" font-family="monospace">'
-            f"UNRESOLVED DYNAMIC CALLS ({len(unresolved)})</text>"
+            f'<text x="{ux + 10}" y="{uy + 19}" fill="{pal["text"]}" font-size="11" font-weight="800" font-family="ui-sans-serif, system-ui, sans-serif">'
+            f"UNRESOLVED DYNAMIC ({len(unresolved)})</text>"
         )
         for u_idx, ucall in enumerate(unresolved[:3]):
             expr = f"? {ucall.get('callee_expr', '')}() (L{ucall.get('line', 0)})"
             svg_elements.append(
-                f'<text x="{ux + 12}" y="{uy + 34 + u_idx * 17}" fill="{pal["muted"]}" font-size="9" font-family="monospace">'
-                f"{html_lib.escape(expr[:38])}</text>"
+                f'<text x="{ux + 10}" y="{uy + 39 + u_idx * 18}" fill="{pal["muted"]}" font-size="10.5" font-family="ui-monospace, monospace">'
+                f"{html_lib.escape(expr[:28])}</text>"
             )
 
     summary = scan_record.get("summary", {})
@@ -526,7 +659,7 @@ def build_exploded_architecture_html(
     margin: 0;
     padding: 0;
     background: {pal["card"]};
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
     color: {pal["text"]};
   }}
   .blueprint-wrap {{
@@ -535,14 +668,15 @@ def build_exploded_architecture_html(
     box-shadow: 4px 4px 0px {pal["shadow"]};
     padding: 8px;
     box-sizing: border-box;
-    height: {height};
+    min-height: 520px;
+    max-height: {height};
     display: flex;
     flex-direction: column;
     justify-content: space-between;
   }}
   .blueprint-svg {{
     width: 100%;
-    height: calc(100% - 36px);
+    height: auto;
     background-image: radial-gradient({pal["grid_dot"]} 1px, transparent 1px);
     background-size: 18px 18px;
   }}
@@ -552,9 +686,10 @@ def build_exploded_architecture_html(
     border-top: 2px solid {pal["stroke"]};
     background: {pal["badge_bg"]};
     color: {pal["badge_fg"]};
-    padding: 6px 10px;
-    font-size: 11.5px;
+    padding: 7px 12px;
+    font-size: 12px;
     font-weight: 800;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -563,18 +698,19 @@ def build_exploded_architecture_html(
 </head>
 <body>
   <div class="blueprint-wrap">
-    <svg class="blueprint-svg" viewBox="0 0 1110 672" preserveAspectRatio="xMidYMid meet">
+    <svg class="blueprint-svg" viewBox="0 0 880 580" preserveAspectRatio="xMidYMid meet" style="width: 100%; height: auto; shape-rendering: geometricPrecision; text-rendering: geometricPrecision;">
       <defs>
         <marker id="cs-arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M 0 1 L 10 5 L 0 9 z" fill="{pal["leak_red"]}" stroke="{pal["stroke"]}" stroke-width="0.6" />
         </marker>
       </defs>
-      <rect x="785" y="34" width="305" height="86" fill="{pal["plate"]}" stroke="{pal["stroke"]}" stroke-width="2" />
-      <rect x="789" y="38" width="305" height="86" fill="none" stroke="{pal["stroke"]}" stroke-width="1.6" />
-      <text x="799" y="54" fill="{pal["text"]}" font-size="10" font-weight="800">ISOMETRIC ASSEMBLY SPEC ({theme_mode.upper()})</text>
-      <text x="799" y="72" fill="{pal["text"]}" font-size="9.5">Functions: {summary.get("total_functions", len(nodes))} | Reachable: {summary.get("reachable_functions", 0)}</text>
-      <text x="799" y="88" fill="{pal["leak_red"]}" font-size="9.5" font-weight="800">Active Exploit Streams: {len(chain_targets)}</text>
-      <text x="799" y="104" fill="{pal["muted"]}" font-size="9.5">Unresolved Dynamic: {len(unresolved)}</text>
+      <rect x="636" y="18" width="235" height="112" fill="{pal["shadow"]}" opacity="0.25" />
+      <rect x="632" y="14" width="235" height="112" fill="{pal["plate"]}" stroke="{pal["stroke"]}" stroke-width="2" />
+      <text x="644" y="36" fill="{pal["text"]}" font-size="12" font-weight="800">ISOMETRIC ASSEMBLY SPEC</text>
+      <text x="644" y="58" fill="{pal["text"]}" font-size="11.5" font-weight="600">Functions: {summary.get("total_functions", len(nodes))} | Reach: {summary.get("reachable_functions", 0)}</text>
+      <text x="644" y="76" fill="{pal["leak_red"]}" font-size="11.5" font-weight="800">Active Exploit Streams: {len(chain_targets)}</text>
+      <text x="644" y="94" fill="{pal["text"]}" font-size="11.5" font-weight="600">Unresolved Dynamic: {len(unresolved)}</text>
+      <text x="644" y="112" fill="{pal["muted"]}" font-size="11.5" font-weight="700">Theme Mode: {theme_mode.upper()}</text>
       {svg_content}
     </svg>
     <div id="cs-tip-bar" class="inspector-bar">

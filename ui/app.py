@@ -172,24 +172,30 @@ def _inject_neobrutalist_css(
         }}
 
         /* 1. Compact Header & Sidebar Spacing */
+        [data-testid="stDecoration"] {{
+            display: none !important;
+        }}
         header[data-testid="stHeader"] {{
             background: transparent !important;
-            height: 2.2rem !important;
-        }}
-        .block-container {{
-            padding-top: 1.25rem !important;
-            padding-bottom: 2rem !important;
-            padding-left: 2rem !important;
-            padding-right: 2rem !important;
-            max-width: 100% !important;
+            height: 1.8rem !important;
+            min-height: 1.8rem !important;
         }}
         [data-testid="stSidebarHeader"] {{
-            padding-top: 0.75rem !important;
-            padding-bottom: 0.25rem !important;
-            height: auto !important;
+            height: 1.75rem !important;
+            min-height: 1.75rem !important;
+            padding: 0.25rem 0.75rem 0 0.75rem !important;
+            margin: 0 !important;
         }}
         [data-testid="stSidebarUserContent"] {{
-            padding-top: 0.5rem !important;
+            padding-top: 0.15rem !important;
+            margin-top: -0.25rem !important;
+        }}
+        .stMainBlockContainer, .block-container {{
+            padding-top: 0.6rem !important;
+            padding-bottom: 1.5rem !important;
+            padding-left: 1.5rem !important;
+            padding-right: 1.5rem !important;
+            max-width: 100% !important;
         }}
 
         /* 2. Canvas & Typography */
