@@ -17,7 +17,7 @@ from src.ingestion.repo_loader import safe_rmtree
 from src.pipeline import run_scan_pipeline
 from src.storage.db import ScanDatabase
 from src.storage.exporters import export_markdown, export_sarif
-from ui.graph_viz import build_pyvis_graph_html
+from ui.graph_viz import build_exploded_architecture_html, build_pyvis_graph_html
 
 
 def _make_sample_vuln_dir(root: Path) -> None:
@@ -132,6 +132,19 @@ def test_sqlite_cache_sarif_markdown_and_pyvis() -> None:
             show_unresolved_dynamic=False,
         )
         assert "0.15" in html_leaks
+
+        exploded_html = build_exploded_architecture_html(
+            third,
+            selected_chain_node_id="db.py::query_user",
+            show_unresolved_dynamic=True,
+        )
+        assert "TIER 1: PUBLIC SURFACE &amp; HTTP INGRESS" in exploded_html
+        assert "TIER 2: ROUTING &amp; DISPATCH [AST CALL TREE]" in exploded_html
+        assert "TIER 3: BUSINESS LOGIC &amp; SERVICE FUNCTIONS" in exploded_html
+        assert "TIER 4: EXECUTION &amp; SYSTEM SINKS" in exploded_html
+        assert "DETACHED: UNREACHABLE (ISOLATED)" in exploded_html
+        assert "#DC2626" in exploded_html
+        assert "audit_client.track" in exploded_html
     finally:
         safe_rmtree(tmp_root)
 
