@@ -1,4 +1,4 @@
-"""End-to-end CodeSentinel scan and on-demand remediation orchestrator."""
+"""End-to-end CodeSentinel scan and on-demand remediation orchestrator (lazy imports)."""
 
 from __future__ import annotations
 
@@ -6,22 +6,17 @@ import hashlib
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal
 
-from src.analysis.ast_parser import PythonASTParser
-from src.analysis.call_graph import ScopedCallGraphBuilder
 from src.config_loader import load_config
-from src.dl_engine.predictor import VulnerabilityPredictor
-from src.ingestion.git_forensics import GitForensicsAnalyzer
-from src.ingestion.repo_loader import InputMode, LoadedRepo, RepoLoader
-from src.ml_engine.explainer import PriorityExplainer
-from src.ml_engine.feature_builder import _load_cwe_label_to_id, extract_fusion_rows
-from src.ml_engine.scorer import ExploitPriorityScorer
-from src.ml_engine.threat_intel import OfflineThreatIntel
-from src.rag_patcher.copilot import LocalRAGCopilot, free_cuda_for_ollama
-from src.rag_patcher.indexer import SecurityKnowledgeIndex
-from src.rag_patcher.verifier import DualVerificationGate
 from src.storage.db import ScanDatabase
+
+if TYPE_CHECKING:
+    from src.ingestion.repo_loader import LoadedRepo
+    from src.rag_patcher.copilot import LocalRAGCopilot
+    from src.rag_patcher.verifier import DualVerificationGate
+
+InputMode = Literal["github_url", "local_dir", "pr_diff", "snippet"]
 
 
 def _derive_target_name(loaded: LoadedRepo, override_name: str | None = None) -> str:
@@ -65,6 +60,17 @@ def run_scan_pipeline(
     use_cuda_dl: bool = True,
 ) -> dict[str, Any]:
     """Execute Modules 1-4 sequentially with SQLite caching and strict VRAM cleanup."""
+    from src.analysis.ast_parser import PythonASTParser
+    from src.analysis.call_graph import ScopedCallGraphBuilder
+    from src.dl_engine.predictor import VulnerabilityPredictor
+    from src.ingestion.git_forensics import GitForensicsAnalyzer
+    from src.ingestion.repo_loader import RepoLoader
+    from src.ml_engine.explainer import PriorityExplainer
+    from src.ml_engine.feature_builder import _load_cwe_label_to_id, extract_fusion_rows
+    from src.ml_engine.scorer import ExploitPriorityScorer
+    from src.ml_engine.threat_intel import OfflineThreatIntel
+    from src.rag_patcher.copilot import free_cuda_for_ollama
+
     cfg = config or load_config()
     active_db = db or ScanDatabase(config=cfg)
     loader = RepoLoader(cfg)
@@ -234,6 +240,11 @@ def run_patch_for_finding(
     gate: DualVerificationGate | None = None,
 ) -> dict[str, Any]:
     """Run Module 5 local RAG copilot + Dual Verification Gate for a saved finding."""
+    from src.dl_engine.predictor import VulnerabilityPredictor
+    from src.rag_patcher.copilot import LocalRAGCopilot, free_cuda_for_ollama
+    from src.rag_patcher.indexer import SecurityKnowledgeIndex
+    from src.rag_patcher.verifier import DualVerificationGate
+
     cfg = config or load_config()
     active_db = db or ScanDatabase(config=cfg)
     finding = active_db.get_finding(finding_id)
@@ -287,4 +298,3 @@ def run_patch_for_finding(
     updated = active_db.get_finding(finding_id)
     assert updated is not None
     return updated
-

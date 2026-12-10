@@ -1,0 +1,23 @@
+# Full local GPU/CPU scanning, training, and RAG dependencies (install CUDA torch first)
+-r requirements.txt
+
+torch>=2.2.0
+transformers>=4.41.0
+accelerate>=0.30.0
+datasets>=2.19.0
+lightgbm>=4.3.0
+shap>=0.45.0
+scikit-learn>=1.4.2
+optuna>=3.6.0
+numpy>=1.26.0
+
+tree-sitter>=0.22.0
+tree-sitter-python>=0.23.0
+GitPython>=3.1.43
+bandit>=1.7.9
+
+faiss-cpu>=1.8.0
+sentence-transformers>=3.0.0
+httpx>=0.27.0
+pytest>=8.2.0
+

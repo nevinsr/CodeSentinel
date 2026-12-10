@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -226,4 +228,34 @@ def test_preloaded_demo_cache_populated() -> None:
     assert any(f.get("patch") is not None for f in demo_scan["findings"])
     assert any(f["is_reachable"] and "fetch_user_by_name" in f["node_id"] for f in demo_scan["findings"])
     assert any((not f["is_reachable"]) and "unused_eval_helper" in f["node_id"] for f in demo_scan["findings"])
+
+
+def test_cloud_lazy_imports_and_capability_fallback() -> None:
+    """Verify ui.app and src.pipeline import zero heavy ML/DL libraries at startup."""
+    probe = (
+        "import sys, src.pipeline, ui.app; "
+        "heavy = [m for m in ('torch','transformers','lightgbm','shap','faiss','tree_sitter') if m in sys.modules]; "
+        "assert not heavy, f'Unexpected heavy imports at startup: {heavy}'; "
+        "print('LAZY_OK')"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "LAZY_OK" in proc.stdout
+
+    from ui.app import detect_runtime_capabilities
+    from src.config_loader import load_config
+
+    cfg = load_config()
+    with patch("ui.app.importlib.util.find_spec", return_value=None):
+        caps = detect_runtime_capabilities(cfg)
+    assert caps["has_local_scanner"] is False
+    assert caps["can_live_scan"] is False
+    assert caps["can_live_patch"] is False
+
 

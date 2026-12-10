@@ -1,13 +1,15 @@
-"""CodeSentinel dark-themed interactive Streamlit + PyVis workbench."""
+"""CodeSentinel dark-themed interactive Streamlit + PyVis workbench (Cloud-safe lazy imports)."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import requests
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -16,7 +18,6 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.config_loader import load_config
-from src.pipeline import run_patch_for_finding, run_scan_pipeline
 from src.storage.db import ScanDatabase
 from src.storage.exporters import export_markdown, export_sarif
 from ui.graph_viz import build_pyvis_graph_html
@@ -72,16 +73,47 @@ def _load_json_safe(rel_path: str) -> dict[str, Any] | None:
         return None
 
 
+def detect_runtime_capabilities(cfg: dict[str, Any]) -> dict[str, bool]:
+    """Check whether heavy local ML/DL packages and local Ollama daemon are available without importing torch."""
+    required_local = ("torch", "transformers", "tree_sitter", "lightgbm", "git")
+    has_local_scanner = all(importlib.util.find_spec(pkg) is not None for pkg in required_local)
+    has_local_weights = (PROJECT_ROOT / cfg.get("paths", {}).get("dl_model_dir", "models/dl_detector") / "best_model.pt").exists()
+
+    ollama_url = str(cfg.get("rag_patcher", {}).get("ollama", {}).get("base_url", "http://127.0.0.1:11434")).rstrip("/")
+    ollama_available = False
+    if has_local_scanner and importlib.util.find_spec("faiss") is not None:
+        try:
+            resp = requests.get(f"{ollama_url}/api/tags", timeout=1.0)
+            ollama_available = resp.status_code == 200
+        except requests.RequestException:
+            ollama_available = False
+
+    can_live_scan = has_local_scanner and has_local_weights
+    can_live_patch = can_live_scan and ollama_available
+    return {
+        "has_local_scanner": has_local_scanner,
+        "has_local_weights": has_local_weights,
+        "ollama_available": ollama_available,
+        "can_live_scan": can_live_scan,
+        "can_live_patch": can_live_patch,
+    }
+
+
 def main() -> None:
     cfg = load_config()
     db = _get_db()
+    caps = detect_runtime_capabilities(cfg)
 
     if "active_scan_id" not in st.session_state:
         st.session_state["active_scan_id"] = None
 
     with st.sidebar:
         st.title("🛡️ CodeSentinel")
-        st.caption("100% Local Hybrid AST + UniXcoder + LightGBM + RAG")
+        st.caption("Hybrid AST + UniXcoder + LightGBM + Local RAG")
+        if not caps["can_live_scan"]:
+            st.warning("Cloud Demo Mode: Pre-cached snapshots active.")
+        elif not caps["can_live_patch"]:
+            st.info("Local Scan Ready | Ollama offline (cached patches active).")
         st.divider()
 
         st.subheader("New Security Scan")
@@ -99,27 +131,45 @@ def main() -> None:
                 "Paste Diff or Python Code",
                 height=160,
                 placeholder="def route_handler(cursor, uid):\n    cursor.execute(f'SELECT * FROM u WHERE id={uid}')",
+                disabled=not caps["can_live_scan"],
             )
         elif input_mode == "local_dir":
             target_input = st.text_input(
                 "Local Folder Path",
                 value=str(PROJECT_ROOT / "src"),
+                disabled=not caps["can_live_scan"],
             )
         else:
             target_input = st.text_input(
                 "Public GitHub Repository URL",
                 placeholder="https://github.com/owner/repo",
+                disabled=not caps["can_live_scan"],
             )
 
-        custom_name = st.text_input("Optional Display Label", placeholder="Auto-detected")
-        force_rescan = st.checkbox("Force Rescan (bypass SQLite cache)", value=False)
+        custom_name = st.text_input(
+            "Optional Display Label",
+            placeholder="Auto-detected",
+            disabled=not caps["can_live_scan"],
+        )
+        force_rescan = st.checkbox(
+            "Force Rescan (bypass SQLite cache)",
+            value=False,
+            disabled=not caps["can_live_scan"],
+        )
 
-        if st.button("Run Security Scan", type="primary", use_container_width=True):
+        if st.button(
+            "Run Security Scan",
+            type="primary",
+            use_container_width=True,
+            disabled=not caps["can_live_scan"],
+        ):
             if not target_input.strip():
                 st.warning("Provide a target repository, path, diff, or snippet first.")
             else:
                 with st.spinner("Running AST Call Graph -> UniXcoder -> LightGBM + SHAP..."):
                     try:
+                        from src.pipeline import run_scan_pipeline
+
                         res = run_scan_pipeline(
                             target=target_input.strip(),
                             input_mode=input_mode,
@@ -129,7 +179,11 @@ def main() -> None:
                             config=cfg,
                         )
                         st.session_state["active_scan_id"] = res["scan_id"]
-                        cache_msg = "Loaded from SQLite cache." if res.get("cache_hit") else "Fresh scan completed & cached."
+                        cache_msg = (
+                            "Loaded from SQLite cache."
+                            if res.get("cache_hit")
+                            else "Fresh scan completed & cached."
+                        )
                         st.success(cache_msg)
                     except Exception as exc:
                         st.error(f"Scan failed: {exc}")
@@ -153,6 +207,25 @@ def main() -> None:
             st.session_state["active_scan_id"] = scan_options[picked_label]
         else:
             st.info("No cached scans found yet.")
+
+    if not caps["can_live_scan"] or not caps["ollama_available"]:
+        missing_parts = []
+        if not caps["has_local_scanner"]:
+            missing_parts.append("local ML/DL runtime (`torch`/`transformers`)")
+        elif not caps["has_local_weights"]:
+            missing_parts.append("local model weights (`best_model.pt`)")
+        if not caps["ollama_available"]:
+            missing_parts.append("local Ollama (`qwen2.5-coder:3b`)")
+        disabled_features = (
+            "Live uncached repo scanning and live Ollama patching are disabled"
+            if not caps["can_live_scan"]
+            else "Live Ollama patch generation is disabled"
+        )
+        st.info(
+            f"**Cloud Demo Mode (Pre-Cached Snapshots):** Running without {', '.join(missing_parts)}. "
+            f"{disabled_features}; the interactive PyVis leak map, scan history explorer, "
+            "pre-cached verified patches, benchmarks, and SARIF/Markdown exports remain fully active."
+        )
 
     active_id = st.session_state.get("active_scan_id")
     if not active_id:
@@ -354,18 +427,30 @@ def main() -> None:
 
             btn_col, info_col = st.columns([1.2, 2.8])
             with btn_col:
-                if st.button("Generate Verified Patch (Qwen2.5-Coder-3B)", type="primary"):
+                if st.button(
+                    "Generate Verified Patch (Qwen2.5-Coder-3B)",
+                    type="primary",
+                    disabled=not caps["can_live_patch"],
+                ):
                     with st.spinner("Retrieving OWASP/CWE guides, running Qwen2.5-Coder-3B, and executing Dual Verification Gate..."):
                         try:
+                            from src.pipeline import run_patch_for_finding
+
                             chosen_finding = run_patch_for_finding(chosen_fid, db=db, config=cfg)
                             st.success("Patch generated, verified, and saved to SQLite!")
                         except Exception as exc:
                             st.error(f"Patch generation error: {exc}")
             with info_col:
-                st.caption(
-                    "VRAM Safety: UniXcoder unloads before Ollama (`num_ctx=4096`, `keep_alive=30s`); "
-                    "Gate 2 re-scores on CPU."
-                )
+                if caps["can_live_patch"]:
+                    st.caption(
+                        "VRAM Safety: UniXcoder unloads before Ollama (`num_ctx=4096`, `keep_alive=30s`); "
+                        "Gate 2 re-scores on CPU."
+                    )
+                else:
+                    st.caption(
+                        "Cloud Demo Mode: Live Ollama patching is disabled without local GPU/Ollama; "
+                        "pre-cached patches remain inspectable below."
+                    )
 
             patch = chosen_finding.get("patch")
             ver = chosen_finding.get("verification")
@@ -471,4 +556,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

@@ -25,6 +25,7 @@ data/raw/*
 data/processed/*.parquet
 data/processed/*.jsonl
 data/cache/*.db
+!data/cache/codesentinel.db
 
 # Temporary clones, logs, and OS artifacts
 temp_*
