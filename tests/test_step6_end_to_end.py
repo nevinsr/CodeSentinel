@@ -133,18 +133,33 @@ def test_sqlite_cache_sarif_markdown_and_pyvis() -> None:
         )
         assert "0.15" in html_leaks
 
-        exploded_html = build_exploded_architecture_html(
+        exploded_light = build_exploded_architecture_html(
             third,
             selected_chain_node_id="db.py::query_user",
             show_unresolved_dynamic=True,
+            theme_mode="light",
         )
-        assert "TIER 1: PUBLIC SURFACE &amp; HTTP INGRESS" in exploded_html
-        assert "TIER 2: ROUTING &amp; DISPATCH [AST CALL TREE]" in exploded_html
-        assert "TIER 3: BUSINESS LOGIC &amp; SERVICE FUNCTIONS" in exploded_html
-        assert "TIER 4: EXECUTION &amp; SYSTEM SINKS" in exploded_html
-        assert "DETACHED: UNREACHABLE (ISOLATED)" in exploded_html
-        assert "#DC2626" in exploded_html
-        assert "audit_client.track" in exploded_html
+        assert "TIER 1: PUBLIC SURFACE &amp; HTTP INGRESS" in exploded_light
+        assert "TIER 2: ROUTING &amp; DISPATCH [AST CALL TREE]" in exploded_light
+        assert "TIER 3: BUSINESS LOGIC &amp; SERVICE FUNCTIONS" in exploded_light
+        assert "TIER 4: EXECUTION &amp; SYSTEM SINKS" in exploded_light
+        assert "DETACHED: UNREACHABLE (0-HOP / DEAD)" in exploded_light
+        assert "#DC2626" in exploded_light
+        assert "#FAF7EE" in exploded_light
+        assert "Risk: 84.0" in exploded_light
+        assert "audit_client.track" in exploded_light
+
+        exploded_dark = build_exploded_architecture_html(
+            third,
+            selected_finding_id=third["findings"][0]["finding_id"],
+            theme_mode="dark",
+        )
+        assert "#1E1D1A" in exploded_dark
+        assert "#D6CEB2" in exploded_dark
+        assert "#FF3B3B" in exploded_dark
+
+        pyvis_dark = build_pyvis_graph_html(third, theme_mode="dark")
+        assert "#1E1D1A" in pyvis_dark
     finally:
         safe_rmtree(tmp_root)
 
@@ -261,7 +276,7 @@ def test_cloud_lazy_imports_and_capability_fallback() -> None:
     assert proc.returncode == 0, proc.stderr
     assert "LAZY_OK" in proc.stdout
 
-    from ui.app import detect_runtime_capabilities
+    from ui.app import choose_default_scan_id, detect_runtime_capabilities, get_theme_css_vars
     from src.config_loader import load_config
 
     cfg = load_config()
@@ -270,5 +285,19 @@ def test_cloud_lazy_imports_and_capability_fallback() -> None:
     assert caps["has_local_scanner"] is False
     assert caps["can_live_scan"] is False
     assert caps["can_live_patch"] is False
+    assert caps["offline_verified"] is False
+
+    picked = choose_default_scan_id(
+        [
+            {"scan_id": "s1", "target_name": "CodeSentinel-SelfScan"},
+            {"scan_id": "s2", "target_name": "VulnShop-Demo-WebApp"},
+        ]
+    )
+    assert picked == "s2"
+
+    light_vars = get_theme_css_vars("Warm Cream Light")
+    dark_vars = get_theme_css_vars("Obsidian Dark")
+    assert light_vars["bg_canvas"] == "#EAE0BD" and light_vars["card_bg"] == "#FAF7EE"
+    assert dark_vars["bg_canvas"] == "#141311" and dark_vars["card_bg"] == "#1E1D1A"
 
 
