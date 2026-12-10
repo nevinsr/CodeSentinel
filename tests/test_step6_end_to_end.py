@@ -164,6 +164,75 @@ def test_sqlite_cache_sarif_markdown_and_pyvis() -> None:
         safe_rmtree(tmp_root)
 
 
+def test_graph_viz_ui_app_keyword_signatures() -> None:
+    """Verify graph_viz helpers accept exact keyword args from ui/app.py in light and dark modes."""
+    sample_nodes = [
+        {
+            "finding_id": "f_test_1",
+            "node_id": "routes.py::checkout",
+            "function_name": "checkout",
+            "file_path": "routes.py",
+            "is_entry_point": True,
+            "is_reachable": True,
+            "has_sensitive_sink": True,
+            "hops": 0,
+            "risk_score": 82.5,
+            "severity": "CRITICAL",
+            "predicted_cwe": "CWE-89",
+            "dl_vuln_prob": 0.91,
+            "attack_path": ["routes.py::checkout"],
+            "matched_sinks": ["cursor.execute"],
+        },
+        {
+            "finding_id": "f_test_2",
+            "node_id": "utils.py::dead_helper",
+            "function_name": "dead_helper",
+            "file_path": "utils.py",
+            "is_entry_point": False,
+            "is_reachable": False,
+            "has_sensitive_sink": True,
+            "hops": -1,
+            "risk_score": 41.0,
+            "severity": "MEDIUM",
+            "predicted_cwe": "CWE-78",
+            "dl_vuln_prob": 0.62,
+            "attack_path": [],
+            "matched_sinks": ["os.system"],
+        },
+    ]
+    sample_scan = {
+        "findings": sample_nodes,
+        "graph": {"nodes": sample_nodes, "edges": []},
+        "unresolved_calls": [
+            {"caller": "routes.py::checkout", "callee_expr": "client.track", "line": 12}
+        ],
+    }
+
+    for mode in ("light", "dark"):
+        exploded = build_exploded_architecture_html(
+            scan_record=sample_scan,
+            selected_finding_id="f_test_1",
+            selected_chain_node_id="routes.py::checkout",
+            show_dynamic_calls=True,
+            leak_flows_only=True,
+            theme_mode=mode,
+            height="620px",
+        )
+        pyvis_html = build_pyvis_graph_html(
+            scan_record=sample_scan,
+            selected_finding_id="f_test_1",
+            selected_chain_node_id="routes.py::checkout",
+            show_dynamic_calls=True,
+            leak_flows_only=True,
+            theme_mode=mode,
+            height="620px",
+        )
+        assert "<svg" in exploded
+        assert "client.track" in exploded
+        assert "vis-network" in pyvis_html or "network" in pyvis_html
+        assert "client.track" in pyvis_html
+
+
 def test_fastapi_end_to_end_endpoints() -> None:
     """Verify FastAPI /scan, /scans, /patch/{finding_id}, /export/sarif, /export/markdown."""
     tmp_root = Path(tempfile.mkdtemp(prefix="cs_e2e_api_"))

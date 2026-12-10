@@ -164,9 +164,18 @@ def build_exploded_architecture_html(
     theme_mode: str = "light",
     selected_chain_node_id: str | None = None,
     show_unresolved_dynamic: bool = False,
+    show_dynamic_calls: bool | None = None,
+    leak_flows_only: bool = False,
     height: str = "640px",
+    **kwargs: Any,
 ) -> str:
     """Render a 4-tier 3D extruded isometric blueprint with outside leader-line callout badges."""
+    _ = kwargs
+    show_dynamic = (
+        bool(show_dynamic_calls)
+        if show_dynamic_calls is not None
+        else bool(show_unresolved_dynamic)
+    )
     pal = _get_palette(theme_mode)
     tiers = _partition_tiers(scan_record)
     nodes = scan_record.get("graph", {}).get("nodes", [])
@@ -357,7 +366,12 @@ def build_exploded_architecture_html(
                     chip_fill, chip_text = pal["tile_bg"], pal["text"]
 
                 opacity_attr = (
-                    'opacity="0.28"' if (active_target_nid and nid not in highlighted_ids) else 'opacity="1"'
+                    'opacity="0.22"'
+                    if (
+                        (active_target_nid and nid not in highlighted_ids)
+                        or (leak_flows_only and nid not in highlighted_ids)
+                    )
+                    else 'opacity="1"'
                 )
                 tip = html_lib.escape(
                     f"{nid} | Risk: {risk:.1f}/100 ({item.get('severity', 'LOW')}) | {cwe} | Hops: {item.get('hops', -1)}"
@@ -401,6 +415,7 @@ def build_exploded_architecture_html(
         "DETACHED: UNREACHABLE (0-HOP / DEAD)</text>"
     )
 
+    detached_dim_attr = 'opacity="0.2"' if leak_flows_only else 'opacity="1"'
     if not detached_nodes:
         svg_elements.append(
             f'<text x="{dx_box + 14}" y="{dy_box + 44}" fill="{pal["muted"]}" font-size="10" font-family="monospace">'
@@ -420,7 +435,7 @@ def build_exploded_architecture_html(
             )
             tag = "DEAD SINK" if has_sink else "ISOLATED"
             svg_elements.append(
-                f'<g class="cs-node" data-tip="{tip}">'
+                f'<g class="cs-node" data-tip="{tip}" {detached_dim_attr}>'
                 f'<rect x="{dx_box + 12}" y="{cy_d}" width="{dw_box - 24}" height="27" '
                 f'fill="{fill_d}" stroke="{border_d}" stroke-width="1.6" stroke-dasharray="4,2" />'
                 f'<text x="{dx_box + 20}" y="{cy_d + 17}" fill="{pal["text"]}" font-size="9.5" font-weight="700" font-family="monospace">'
@@ -484,7 +499,7 @@ def build_exploded_architecture_html(
             f"{html_lib.escape(badge_txt)}</text>"
         )
 
-    if show_unresolved_dynamic and unresolved:
+    if show_dynamic and unresolved:
         ux, uy, uw, uh = 785, 572, 305, 90
         svg_elements.append(
             f'<rect x="{ux}" y="{uy}" width="{uw}" height="{uh}" fill="{pal["plate"]}" stroke="{pal["muted"]}" stroke-width="1.6" stroke-dasharray="5,4" />'
@@ -584,13 +599,33 @@ def build_pyvis_graph_html(
     show_unresolved_dynamic: bool = False,
     theme_mode: str = "light",
     height: str = "620px",
+    selected_finding_id: str | None = None,
+    show_dynamic_calls: bool | None = None,
+    leak_flows_only: bool | None = None,
+    **kwargs: Any,
 ) -> str:
     """Render an interactive dual-theme PyVis hierarchical LR call graph."""
+    _ = kwargs
+    eff_leak_only = bool(leak_flows_only) if leak_flows_only is not None else bool(leak_paths_only)
+    eff_show_dynamic = (
+        bool(show_dynamic_calls)
+        if show_dynamic_calls is not None
+        else bool(show_unresolved_dynamic)
+    )
     pal = _get_palette(theme_mode)
     graph_data = scan_record.get("graph", {})
     nodes = graph_data.get("nodes", [])
     edges = graph_data.get("edges", [])
     unresolved = scan_record.get("unresolved_calls", [])
+    findings = scan_record.get("findings", [])
+
+    eff_chain_nid = selected_chain_node_id
+    if not eff_chain_nid and selected_finding_id:
+        match_f = next(
+            (f for f in findings if f.get("finding_id") == selected_finding_id), None
+        )
+        if match_f:
+            eff_chain_nid = str(match_f["node_id"])
 
     net = Network(
         height=height,
@@ -608,12 +643,12 @@ def build_pyvis_graph_html(
         if n.get("is_reachable")
         and (
             float(n.get("risk_score", 0.0)) >= 60.0
-            or (selected_chain_node_id and n["node_id"] == selected_chain_node_id)
+            or (eff_chain_nid and n["node_id"] == eff_chain_nid)
         )
     ]
 
-    if selected_chain_node_id:
-        chain_sources = [n for n in chain_sources if n["node_id"] == selected_chain_node_id]
+    if eff_chain_nid:
+        chain_sources = [n for n in chain_sources if n["node_id"] == eff_chain_nid]
 
     for n in chain_sources:
         path = list(n.get("attack_path") or [])
@@ -656,7 +691,7 @@ def build_pyvis_graph_html(
             size = 28
             opacity = 1.0
         elif not is_reach and has_sink:
-            dim = leak_paths_only and not in_active_chain
+            dim = eff_leak_only and not in_active_chain
             color_obj = (
                 {"background": "rgba(245, 158, 11, 0.15)", "border": dim_border}
                 if dim
@@ -670,7 +705,7 @@ def build_pyvis_graph_html(
             size = 22
             opacity = 0.15 if dim else 1.0
         elif is_entry:
-            dim = leak_paths_only and not in_active_chain
+            dim = eff_leak_only and not in_active_chain
             color_obj = (
                 {"background": "rgba(228, 190, 116, 0.15)", "border": dim_border}
                 if dim
@@ -684,7 +719,7 @@ def build_pyvis_graph_html(
             size = 24
             opacity = 0.15 if dim else 1.0
         else:
-            dim = leak_paths_only and not in_active_chain
+            dim = eff_leak_only and not in_active_chain
             color_obj = (
                 {"background": "rgba(100, 116, 139, 0.15)", "border": dim_border}
                 if dim
@@ -741,7 +776,7 @@ def build_pyvis_graph_html(
                 title=f"Exploit flow: {edge.get('callee_expr', '')} (line {edge.get('line', 0)})",
             )
         else:
-            edge_color = dim_border if leak_paths_only else pal["stroke"]
+            edge_color = dim_border if eff_leak_only else pal["stroke"]
             net.add_edge(
                 src,
                 dst,
@@ -750,7 +785,7 @@ def build_pyvis_graph_html(
                 title=f"Call: {edge.get('callee_expr', '')} (line {edge.get('line', 0)})",
             )
 
-    if show_unresolved_dynamic and unresolved:
+    if eff_show_dynamic and unresolved:
         seen_virtual: set[str] = set()
         node_ids = {str(n["node_id"]) for n in nodes}
         for ucall in unresolved[:60]:

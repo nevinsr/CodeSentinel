@@ -208,7 +208,9 @@ def _inject_neobrutalist_css(
         }}
 
         /* 3. Strict Neo-Brutalist Card Borders ONLY on st.container(border=True) */
-        div[data-testid="stVerticalBlockBorderWrapper"] {{
+        div[data-testid="stVerticalBlockBorderWrapper"],
+        div[data-testid="stContainer"],
+        div[data-testid="stVerticalBlock"] > div[style*="border"] {{
             border: 2px solid var(--border-color) !important;
             border-radius: 8px !important;
             box-shadow: 4px 4px 0px var(--shadow-color) !important;
@@ -740,12 +742,19 @@ def main() -> None:
                 with dyn_c:
                     show_unresolved = st.checkbox("Dynamic Calls", value=False)
 
+                selected_finding_id = (
+                    next((f["finding_id"] for f in findings if f["node_id"] == selected_chain_nid), None)
+                    if selected_chain_nid
+                    else None
+                )
                 cur_view = st.session_state["active_graph_view"]
                 if cur_view == "EXPLODED VIEW":
                     html = build_exploded_architecture_html(
                         scan_record=scan,
+                        selected_finding_id=selected_finding_id,
                         selected_chain_node_id=selected_chain_nid,
-                        show_unresolved_dynamic=show_unresolved,
+                        show_dynamic_calls=show_unresolved,
+                        leak_flows_only=(cur_view == "LEAK FLOWS ONLY"),
                         theme_mode=tv["theme_mode"],
                         height="620px",
                     )
@@ -753,9 +762,10 @@ def main() -> None:
                 else:
                     html = build_pyvis_graph_html(
                         scan_record=scan,
-                        leak_paths_only=(cur_view == "LEAK FLOWS ONLY"),
+                        selected_finding_id=selected_finding_id,
                         selected_chain_node_id=selected_chain_nid,
-                        show_unresolved_dynamic=show_unresolved,
+                        show_dynamic_calls=show_unresolved,
+                        leak_flows_only=(cur_view == "LEAK FLOWS ONLY"),
                         theme_mode=tv["theme_mode"],
                         height="620px",
                     )
