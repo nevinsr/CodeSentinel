@@ -656,6 +656,55 @@ def build_exploded_architecture_html(
 
     summary = scan_record.get("summary", {})
     svg_content = "\n".join(svg_elements)
+    raw_svg_css = f"""
+      @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap');
+      body {{
+        margin: 0;
+        padding: 0;
+        background: {pal["card"]};
+        font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+        color: {pal["text"]};
+      }}
+      .blueprint-wrap {{
+        background: {pal["card"]};
+        border: 2px solid {pal["stroke"]};
+        box-shadow: 4px 4px 0px {pal["shadow"]};
+        padding: 8px;
+        box-sizing: border-box;
+        min-height: 520px;
+        max-height: {height};
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }}
+      .blueprint-svg {{
+        width: 100%;
+        height: auto;
+        background-image: radial-gradient({pal["grid_dot"]} 1px, transparent 1px);
+        background-size: 18px 18px;
+      }}
+      body, .blueprint-wrap, .blueprint-svg, .inspector-bar {{
+        transition: fill 0.3s ease, stroke 0.3s ease, background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+      }}
+      .blueprint-svg rect, .blueprint-svg polygon, .blueprint-svg path, .blueprint-svg line, .blueprint-svg text, .blueprint-svg circle {{
+        transition: fill 0.3s ease, stroke 0.3s ease, background-color 0.3s ease;
+      }}
+      .cs-node {{ cursor: pointer; }}
+      .cs-node:hover rect {{ stroke-width: 2.6px; }}
+      .inspector-bar {{
+        border-top: 2px solid {pal["stroke"]};
+        background: {pal["bar_bg"]};
+        color: {pal["bar_fg"]};
+        padding: 7px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        font-family: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }}
+    """
+    clean_svg_css = "\n".join(line.strip() for line in raw_svg_css.splitlines() if line.strip())
     return f"""<!DOCTYPE html>
 <html>
 <head>
@@ -664,52 +713,7 @@ def build_exploded_architecture_html(
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap" rel="stylesheet" />
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap');
-  body {{
-    margin: 0;
-    padding: 0;
-    background: {pal["card"]};
-    font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
-    color: {pal["text"]};
-  }}
-  .blueprint-wrap {{
-    background: {pal["card"]};
-    border: 2px solid {pal["stroke"]};
-    box-shadow: 4px 4px 0px {pal["shadow"]};
-    padding: 8px;
-    box-sizing: border-box;
-    min-height: 520px;
-    max-height: {height};
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }}
-  .blueprint-svg {{
-    width: 100%;
-    height: auto;
-    background-image: radial-gradient({pal["grid_dot"]} 1px, transparent 1px);
-    background-size: 18px 18px;
-  }}
-  body, .blueprint-wrap, .blueprint-svg, .inspector-bar {{
-    transition: fill 0.3s ease, stroke 0.3s ease, background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
-  }}
-  .blueprint-svg rect, .blueprint-svg polygon, .blueprint-svg path, .blueprint-svg line, .blueprint-svg text, .blueprint-svg circle {{
-    transition: fill 0.3s ease, stroke 0.3s ease, background-color 0.3s ease;
-  }}
-  .cs-node {{ cursor: pointer; }}
-  .cs-node:hover rect {{ stroke-width: 2.6px; }}
-  .inspector-bar {{
-    border-top: 2px solid {pal["stroke"]};
-    background: {pal["bar_bg"]};
-    color: {pal["bar_fg"]};
-    padding: 7px 12px;
-    font-size: 12px;
-    font-weight: 700;
-    font-family: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }}
+{clean_svg_css}
 </style>
 </head>
 <body>

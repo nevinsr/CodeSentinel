@@ -370,3 +370,40 @@ def test_cloud_lazy_imports_and_capability_fallback() -> None:
     assert dark_vars["bg_canvas"] == "#141311" and dark_vars["card_bg"] == "#1E1D1A"
 
 
+def test_css_injection_no_blank_lines_or_markdown_indentation() -> None:
+    """Verify UI and SVG <style> blocks have strictly one <style> pair, no blank lines, and no 4-space indentation."""
+    from ui.app import build_neobrutalist_style_html
+
+    for theme_name in ("Warm Cream Light", "Obsidian Dark"):
+        style_markup, _ = build_neobrutalist_style_html(
+            theme_label=theme_name,
+            active_nav="leak_map",
+            active_graph_view="EXPLODED VIEW",
+        )
+        assert style_markup.count("<style>") == 1
+        assert style_markup.count("</style>") == 1
+        assert style_markup.startswith("<style>")
+        assert style_markup.endswith("</style>")
+        assert "\n\n" not in style_markup
+        assert not any(line.startswith("    ") for line in style_markup.splitlines())
+        for expected_rule in (
+            ".cs-masthead",
+            ".cs-section-bar",
+            ".cs-cloud-strip",
+            ".cs-kpi-card",
+            ".cs-footer-bar",
+            ".st-key-run_local_scan_btn",
+            ".st-key-apply_patch_btn",
+            "#E4BE74",
+            "#4ADE80",
+        ):
+            assert expected_rule in style_markup
+
+    exploded = build_exploded_architecture_html({"findings": [], "graph": {"nodes": [], "edges": []}})
+    style_start = exploded.index("<style>")
+    style_end = exploded.index("</style>") + len("</style>")
+    svg_style = exploded[style_start:style_end]
+    assert "\n\n" not in svg_style
+    assert not any(line.startswith("    ") for line in svg_style.splitlines())
+
+

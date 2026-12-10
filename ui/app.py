@@ -83,12 +83,17 @@ def get_theme_css_vars(theme_label: str) -> dict[str, str]:
     }
 
 
-def _inject_neobrutalist_css(
+def _clean_html_block(raw_text: str) -> str:
+    """Strip blank lines and leading indentation so Markdown never treats HTML/CSS as code."""
+    return "\n".join(line.strip() for line in raw_text.splitlines() if line.strip())
+
+
+def build_neobrutalist_style_html(
     theme_label: str,
     active_nav: str,
     active_graph_view: str,
-) -> dict[str, str]:
-    """Inject dual-theme Neo-Brutalist CSS with strict border targeting and contrast rules."""
+) -> tuple[str, dict[str, str]]:
+    """Build sanitized <style>...</style> CSS string and theme variables without blank lines."""
     tv = get_theme_css_vars(theme_label)
 
     nav_rules = []
@@ -166,12 +171,7 @@ def _inject_neobrutalist_css(
                 """
             )
 
-    st.markdown(
-        f"""
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap" rel="stylesheet">
-        <style>
+    raw_css = f"""
         @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap');
 
         :root {{
@@ -765,10 +765,14 @@ def _inject_neobrutalist_css(
         button p,
         button span,
         [data-testid="stDownloadButton"] button,
-        .cs-header-bar,
+        .cs-masthead,
+        .cs-section-bar,
+        .cs-cloud-strip,
+        .cs-kpi-card,
+        .cs-footer-bar,
+        .cs-sidebar-badge,
         .cs-status-pill-verified,
         .cs-status-pill-cloud,
-        .cs-cloud-banner,
         .cs-fn-pill,
         .cs-badge-pass,
         .cs-badge-fail,
@@ -788,10 +792,35 @@ def _inject_neobrutalist_css(
 
         {''.join(nav_rules)}
         {''.join(pill_rules)}
-        </style>
-        """,
-        unsafe_allow_html=True,
+        """
+    clean_css = _clean_html_block(raw_css)
+    return f"<style>\n{clean_css}\n</style>", tv
+
+
+def _inject_neobrutalist_css(
+    theme_label: str,
+    active_nav: str,
+    active_graph_view: str,
+) -> dict[str, str]:
+    """Inject Google Fonts and sanitized <style> block without Markdown code-block breakout."""
+    style_markup, tv = build_neobrutalist_style_html(
+        theme_label=theme_label,
+        active_nav=active_nav,
+        active_graph_view=active_graph_view,
     )
+    font_links = _clean_html_block(
+        """
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap" rel="stylesheet">
+        """
+    )
+    if hasattr(st, "html"):
+        st.html(font_links)
+        st.html(style_markup)
+    else:
+        st.markdown(font_links, unsafe_allow_html=True)
+        st.markdown(style_markup, unsafe_allow_html=True)
     return tv
 
 
@@ -1059,22 +1088,24 @@ def main() -> None:
 
     safe_target = html_lib.escape(str(scan["target_name"]))
     st.markdown(
-        f"""
-        <div class="cs-masthead">
-          <div class="cs-masthead-left">
-            <div class="cs-masthead-emblem">🛡️</div>
-            <div>
-              <div class="cs-masthead-title">CODESENTINEL</div>
-              <div class="cs-masthead-sub">REACHABILITY-AWARE STATIC &amp; NEURAL SECURITY WORKBENCH</div>
+        _clean_html_block(
+            f"""
+            <div class="cs-masthead">
+              <div class="cs-masthead-left">
+                <div class="cs-masthead-emblem">🛡️</div>
+                <div>
+                  <div class="cs-masthead-title">CODESENTINEL</div>
+                  <div class="cs-masthead-sub">REACHABILITY-AWARE STATIC &amp; NEURAL SECURITY WORKBENCH</div>
+                </div>
+              </div>
+              <div class="cs-masthead-pills">
+                <span class="cs-meta-pill">TARGET: {safe_target}</span>
+                {status_pill_html}
+                <span class="cs-meta-pill">DUAL-GATE: BANDIT + UNIXCODER</span>
+              </div>
             </div>
-          </div>
-          <div class="cs-masthead-pills">
-            <span class="cs-meta-pill">TARGET: {safe_target}</span>
-            {status_pill_html}
-            <span class="cs-meta-pill">DUAL-GATE: BANDIT + UNIXCODER</span>
-          </div>
-        </div>
-        """,
+            """
+        ),
         unsafe_allow_html=True,
     )
 
@@ -1097,23 +1128,27 @@ def main() -> None:
         active_nav, ("DASHBOARD // REPOSITORY LEAK MAP", "REAL-TIME ATTACK PATH PRIORITIZATION")
     )
     st.markdown(
-        f"""
-        <div class="cs-section-bar">
-          <div class="cs-section-title">{sec_title}</div>
-          <div class="cs-section-pill">{sec_pill}</div>
-        </div>
-        """,
+        _clean_html_block(
+            f"""
+            <div class="cs-section-bar">
+              <div class="cs-section-title">{sec_title}</div>
+              <div class="cs-section-pill">{sec_pill}</div>
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )
 
     if not caps["offline_verified"]:
         st.markdown(
-            """
-            <div class="cs-cloud-strip">
-              <span class="cs-cloud-dot">●</span>
-              <span>Pre-cached forensic snapshot active • Live repository cloning and Ollama patching unlock automatically on local GPU runtimes</span>
-            </div>
-            """,
+            _clean_html_block(
+                """
+                <div class="cs-cloud-strip">
+                  <span class="cs-cloud-dot">●</span>
+                  <span>Pre-cached forensic snapshot active • Live repository cloning and Ollama patching unlock automatically on local GPU runtimes</span>
+                </div>
+                """
+            ),
             unsafe_allow_html=True,
         )
 
@@ -1133,15 +1168,17 @@ def main() -> None:
     kpi_cols = st.columns(5)
     for col, (k_lbl, k_val, k_pill, k_pill_cls, k_val_cls) in zip(kpi_cols, kpi_specs):
         col.markdown(
-            f"""
-            <div class="cs-kpi-card">
-              <div class="cs-kpi-top">
-                <div class="cs-kpi-label">{k_lbl}</div>
-                <span class="{k_pill_cls}">{k_pill}</span>
-              </div>
-              <div class="{k_val_cls}" title="{k_val}">{k_val}</div>
-            </div>
-            """,
+            _clean_html_block(
+                f"""
+                <div class="cs-kpi-card">
+                  <div class="cs-kpi-top">
+                    <div class="cs-kpi-label">{k_lbl}</div>
+                    <span class="{k_pill_cls}">{k_pill}</span>
+                  </div>
+                  <div class="{k_val_cls}" title="{k_val}">{k_val}</div>
+                </div>
+                """
+            ),
             unsafe_allow_html=True,
         )
 
@@ -1477,12 +1514,14 @@ def main() -> None:
                     )
 
     st.markdown(
-        """
-        <div class="cs-footer-bar">
-          <span>CodeSentinel v2.0 • Static AST Reachability + LightGBM/SHAP Triage + Self-Verified Patching</span>
-          <span class="cs-footer-tag">4GB VRAM SAFE • SARIF 2.1.0</span>
-        </div>
-        """,
+        _clean_html_block(
+            """
+            <div class="cs-footer-bar">
+              <span>CodeSentinel v2.0 • Static AST Reachability + LightGBM/SHAP Triage + Self-Verified Patching</span>
+              <span class="cs-footer-tag">4GB VRAM SAFE • SARIF 2.1.0</span>
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )
 
