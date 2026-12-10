@@ -14,7 +14,7 @@ paths:
   raw_data_dir: data/raw
   processed_data_dir: data/processed
   knowledge_base_dir: data/knowledge_base
-  cache_db: data/cache/scans.db
+  cache_db: data/cache/codesentinel.db
   dl_model_dir: models/dl_detector
   ml_model_dir: models/ml_scorer
   rag_index_dir: models/rag_index

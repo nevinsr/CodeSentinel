@@ -1,49 +1,49 @@
 # CodeSentinel
 
-**Privacy-preserving, 100% local hybrid AI framework for Python vulnerability detection, call-graph attack-path prioritization, Git churn forensics, and dual-verified local RAG remediation.**
+**CodeSentinel** is a privacy-preserving, offline-capable AI security platform for Python repositories. It combines AST call-graph reachability analysis, a fine-tuned code transformer (`UniXcoder`), Git commit-history forensics (`LightGBM` + `SHAP`), and a local RAG remediation engine (`Qwen2.5-Coder-3B` + Dual Verification Gate) to detect exploitable vulnerabilities, trace attack paths, and verify secure code patches without sending source code to external cloud APIs.
 
 ---
 
-## Architecture Overview
+## 4-Stage Architecture Pipeline
 
-CodeSentinel executes sequentially on consumer hardware without sending source code to external cloud LLMs:
-
-1. **Module 1 — Repo Ingestor & Git Forensics (`src/ingestion/`):**
-   - Ingests public GitHub URLs (`--depth=200`), local folders, unified PR diffs, and raw snippets.
-   - Extracts per-file `GitPython` churn signals (`commits_30d`, `churn_intensity`, `unique_authors`, `off_hours_commit_ratio`, `fix_keyword_ratio`) and ranks top "Time-Bomb" files.
-2. **Module 2 — Modern AST Parser & Scoped Call Graph (`src/analysis/`):**
-   - Uses `tree-sitter >= 0.22` (`tree_sitter_python.language()`) to extract functions, AST complexity metrics, and comment/docstring-stripped `clean_code`.
-   - Builds a `NetworkX DiGraph` using strict 3-pattern resolution (direct calls, explicit imports, intra-file `self.method()`), logs unresolved dynamic attribute calls without type inference, and computes `shortest_entry_hops` + `exact_attack_path` from public entry points to dangerous sinks.
-3. **Module 3 — Multi-Task Fine-Tuned `UniXcoder` (`src/dl_engine/`):**
-   - Streams Python vulnerability-fix pairs from HuggingFace (`hitoshura25/crossvul`, `hitoshura25/cvefixes`) and local `data/raw/` files with strict repository-level `70 / 15 / 15` splits.
-   - Predicts binary vulnerability probability (`Safe` vs. `Vulnerable`) and 6-class CWE category (Top-5 Python CWEs + `Other-CWE`).
-4. **Module 4 — Forensic ML Priority Scorer & SHAP Explainer (`src/ml_engine/`):**
-   - Fuses DL predictions, call-graph reachability, Git commit churn, and offline NVD CVSS / EPSS / CISA KEV lookup tables (`data/knowledge_base/cwe_threat_intel.json`) in `LightGBM` trained across `115` out-of-sample real Python CVE repositories (`commit~1`).
-   - Outputs `[0, 100]` Exploit Priority Scores, severity tiers (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`), and top-3 human-readable `SHAP` drivers.
-5. **Module 5 — Local RAG Copilot & Dual Verification Gate (`src/rag_patcher/`):**
-   - Retrieves curated OWASP/CWE mitigation guides via CPU `FAISS` (`all-MiniLM-L6-v2`) and generates a 3-step attack storyboard + minimal secure patch using quantized `qwen2.5-coder:3b` via local Ollama (`num_ctx: 4096`, `keep_alive: "30s"`).
-   - Validates every generated patch through **Gate 1** (`tree-sitter` syntax + signature preservation + `Bandit` + AST sink rules) and **Gate 2** (`UniXcoder` CPU re-scoring `<= 0.30`), with up to 1 feedback retry.
+```text
+[GitHub URL / Local Repo / PR Diff / Python Snippet / SQLite Scan Cache]
+                                  │
+                                  ▼
+  1. Ingestion & Git Forensics (GitPython)
+     • Shallow repo ingestion & file filtering (<= 500 .py files, <= 500 KB)
+     • Per-file commit churn, off-hours commit ratio, fix-keyword ratio & Time-Bomb ranking
+                                  │
+                                  ▼
+  2. AST Parsing & Scoped Call-Graph Reachability (tree-sitter + NetworkX)
+     • Direct calls, explicit imports, and intra-file self.method() resolution
+     • Unresolved dynamic attribute calls logged cleanly without type inference
+     • Entry-point to sensitive-sink hop distance & exact_attack_path extraction
+                                  │
+                                  ▼
+  3. Semantic DL Detection & Exploit Priority Scoring (UniXcoder + LightGBM + SHAP)
+     • Fine-tuned UniXcoder predicts binary vulnerability risk & 6-class CWE category
+     • LightGBM fuses DL confidence, call-graph hops, Git churn & offline NVD/EPSS/KEV stats
+     • SHAP TreeExplainer outputs top-3 human-readable risk drivers per function
+                                  │
+                                  ▼
+  4. Local OWASP/CWE RAG & Dual Verification Gate (FAISS + Qwen2.5-Coder-3B)
+     • Retrieves top-3 OWASP/CWE mitigation guides on CPU (all-MiniLM-L6-v2)
+     • Generates 3-step attack storyboard, grounded explanation & minimal code patch
+     • Dual Gate: Gate 1 (tree-sitter syntax/signature + Bandit + AST sinks) & Gate 2 (CPU UniXcoder)
+```
 
 ---
 
-## Hardware & Memory Management (4 GB VRAM Target)
+## Held-Out Benchmark Results
 
-* **Verified Local Environment:** Intel Core i5, 16 GB System RAM, **NVIDIA GeForce GTX 1650 (4,096 MiB VRAM)**, Windows 11, Python 3.13.1 (`torch 2.14.1+cu130`).
-* **FP16 Training Memory Budget:** `batch_size: 4`, `gradient_accumulation_steps: 8` (effective batch 32), `max_length: 384`, FP16 AMP + gradient checkpointing → **Peak CUDA VRAM: `2,414.78 MB`** (with Ollama idle).
-* **Inference Isolation:** `VulnerabilityPredictor.unload()` releases PyTorch CUDA weights and calls `torch.cuda.empty_cache()` before invoking Ollama; Ollama payloads hardcode `"num_ctx": 4096` and `"keep_alive": "30s"`, while Gate 2 DL re-scoring runs on CPU so `UniXcoder` and `Qwen2.5-Coder-3B` never share the 4 GB GPU simultaneously.
+### Repository-Level `UniXcoder` Evaluation (`164` held-out test functions across `49` repositories)
+* **Corpus:** `1,183` AST-cleaned, comment/docstring-stripped Python records (`train=835`, `val=184`, `test=164`, `368` unique repositories) from `CrossVul` and `CVEfixes`.
+* **Top-5 Empirical Python CWEs:** `CWE-79`, `CWE-20`, `CWE-264`, `CWE-601`, `CWE-200`, plus `Other-CWE`.
+* **Test Metrics (`peak_vram_mb = 2414.78 MB`):** Binary Precision `0.5347` | Recall `0.6585` | F1 `0.5902` | **PR-AUC `0.5962`** | CWE Macro-F1 `0.1619`.
 
----
-
-## Empirical Benchmark Results
-
-### 1. Module 3: Fine-Tuned `UniXcoder` (Held-Out Repo-Level Test Split: 164 functions / 49 repos)
-* **Dataset Totals:** `1,183` AST-cleaned Python records (`train=835`, `val=184`, `test=164`, `368` unique repos).
-* **Top-5 Empirical Python CWEs:** `CWE-79`, `CWE-20`, `CWE-264`, `CWE-601`, `CWE-200` (+ `Other-CWE`).
-* **Test Metrics (Epoch 4, `peak_vram_mb = 2414.78 MB`):**
-  * Binary Precision: `0.5347` | Recall: `0.6585` | F1: `0.5902` | **PR-AUC: `0.5962`** | CWE Macro-F1: `0.1619`
-
-### 2. Module 4: Held-Out Multi-File Repository Benchmark (`models/ml_scorer/eval_metrics.json`)
-Evaluated across **`30` held-out real Python CVE repositories** (`690` functions: `137` vulnerable, `553` safe; `hybrid_flag_threshold = 15.0`) out of `115` cloned repositories (`2,666` total fused rows):
+### Held-Out Multi-File Repository Ablation (`30` repositories / `690` functions / `137` vulnerable)
+Trained on `85` out-of-sample real Python CVE repositories (`1,976` functions) cloned at `commit~1` and evaluated on `30` unseen multi-file repositories (`hybrid_flag_threshold = 15.0`):
 
 | Model | RMSE ↓ | Spearman $\rho$ ↑ | NDCG@10 ↑ | Precision ↑ | Recall | F1 | PR-AUC ↑ | False Positives ↓ | FP Reduction vs. Bandit ↑ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -51,9 +51,63 @@ Evaluated across **`30` held-out real Python CVE repositories** (`690` functions
 | **UniXcoder Only** (DL Baseline) | `57.1786` | `-0.1311` | `0.0552` | `0.1898` | `0.7299` | `0.3012` | `0.1599` | `427` | `-493.06%` |
 | **CodeSentinel Hybrid** (`LightGBM`) | **`15.8985`** | **`0.3115`** | **`0.2731`** | **`0.4833`** | `0.2117` | `0.2944` | **`0.3794`** | **`31`** | **`56.94%`** |
 
-### 3. Module 5: Local RAG + Dual Verification Gate Benchmark (`models/rag_index/patch_eval_metrics.json`)
-Evaluated across **`50` critical reachable vulnerable functions** from `test_ml` using local `qwen2.5-coder:3b` (`num_ctx: 4096`, `keep_alive: "30s"`, CPU `all-MiniLM-L6-v2` FAISS index over 10 OWASP/CWE guides):
-* **Gate 1 (Deterministic: `tree-sitter` syntax + signature + `Bandit` Med/High + AST sink rules):** **`25 / 50` (`50.0%`)**
-* **Gate 2 (Semantic DL: CPU `UniXcoder <= 0.30`):** **`0 / 50` (`0.0%`)** (`min post_patch_vuln_prob = 0.3922`, `avg_original_vuln_prob = 0.5645`, `avg_post_patch_vuln_prob = 0.6188`)
-* **Combined Dual-Gate Pass@1 / Pass@2:** `0 / 50` (`0.0%`) | **Avg Latency:** `28.37s` (`median = 22.53s`)
-* **Key Empirical Finding:** Uncalibrated `UniXcoder` trained on short CVE snippets assigns elevated baseline probabilities (`>= 0.39`) to multi-line production functions even after deterministic security rules (Gate 1) pass—highlighting probability calibration as a key area for DL-based patch gating.
+### Local RAG Patch & Dual Verification Gate Benchmark (`50` critical reachable test functions)
+* **Gate 1 Pass Rate (`tree-sitter` syntax & signature + `Bandit` Med/High + AST sink rules):** **`25 / 50` (`50.0%`)**
+* **Gate 2 Pass Rate (CPU `UniXcoder <= 0.30`):** `0 / 50` (`0.0%`; `min = 0.3922`, reflecting uncalibrated DL base probabilities on long multi-line repository functions)
+* **Average Remediation Latency:** `28.37s` (`median = 22.53s`) via `qwen2.5-coder:3b` (`num_ctx: 4096`, `keep_alive: "30s"`).
+
+---
+
+## 4 GB GTX 1650 VRAM Management
+
+CodeSentinel is engineered to run locally on **Intel i5 / 16 GB RAM / NVIDIA GTX 1650 (4 GB VRAM)**:
+* **Training:** FP16 AMP with gradient checkpointing (`batch_size: 4`, `gradient_accumulation_steps: 8`, `max_length: 384`) keeps peak PyTorch CUDA allocation at **`2,414.78 MB`**.
+* **Sequential GPU Isolation:** During live scans, `UniXcoder` runs batched FP16 inference and immediately calls `VulnerabilityPredictor.unload()` (`del model`, `gc.collect()`, `torch.cuda.empty_cache()`) before invoking Ollama.
+* **Ollama Guardrails:** All Ollama requests hardcode `"options": {"num_ctx": 4096, "temperature": 0.1}` and `"keep_alive": "30s"`, while Gate 2 DL patch re-scoring runs on CPU so `UniXcoder` and `Qwen2.5-Coder-3B` never compete for the 4 GB VRAM buffer.
+
+---
+
+## Repository Layout
+
+```text
+CodeSentinel/
+├── api/main.py                     # FastAPI REST endpoints (/scan, /scans, /patch, /export)
+├── configs/config.yaml             # Pipeline thresholds, VRAM limits, and Ollama options
+├── data/knowledge_base/            # Offline CWE threat intel & OWASP/CWE mitigation guides
+├── models/                         # Saved metrics, label maps, and local artifacts
+├── src/
+│   ├── analysis/                   # tree-sitter AST parser & scoped NetworkX call graph
+│   ├── dl_engine/                  # Streaming dataset builder, UniXcoder model, trainer & predictor
+│   ├── evaluation/                 # Held-out ML/DL/Bandit and RAG patcher benchmarks
+│   ├── ingestion/                  # GitHub/local/diff/snippet loader & Git churn forensics
+│   ├── ml_engine/                  # Offline threat intel, fusion builder, LightGBM & SHAP
+│   ├── rag_patcher/                # CPU FAISS retriever, Ollama copilot & Dual Verification Gate
+│   ├── storage/                    # SQLite scan cache, SARIF 2.1.0 / Markdown exporters, demo seeder
+│   └── pipeline.py                 # Unified scan and remediation orchestrator
+├── tests/                          # Pytest verification suite
+└── ui/                             # Streamlit dark security workbench & PyVis leak-map renderer
+```
+
+---
+
+## Quickstart
+
+### 1. Populate the Pre-Loaded Demo & Self-Scan Cache
+```powershell
+.\.venv\Scripts\python.exe -m src.storage.seed_demo
+```
+
+### 2. Launch the FastAPI Backend
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+### 3. Launch the Streamlit + PyVis Workbench
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run ui/app.py
+```
+
+### 4. Run the Verification Test Suite
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```

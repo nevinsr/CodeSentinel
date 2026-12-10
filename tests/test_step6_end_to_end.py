@@ -1,0 +1,229 @@
+"""Step 6 end-to-end verification tests for SQLite cache, SARIF, FastAPI, PyVis, and demos."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from fastapi.testclient import TestClient
+
+from api.main import app
+from src.config_loader import PROJECT_ROOT
+from src.ingestion.repo_loader import safe_rmtree
+from src.pipeline import run_scan_pipeline
+from src.storage.db import ScanDatabase
+from src.storage.exporters import export_markdown, export_sarif
+from ui.graph_viz import build_pyvis_graph_html
+
+
+def _make_sample_vuln_dir(root: Path) -> None:
+    (root / "db.py").write_text(
+        '''def query_user(cursor, name):
+    return cursor.execute(f"SELECT * FROM users WHERE name = '{name}'")
+''',
+        encoding="utf-8",
+    )
+    (root / "routes.py").write_text(
+        '''from db import query_user
+
+@app.route("/user")
+def user_route(request, cursor, audit_client):
+    audit_client.track("hit")
+    return query_user(cursor, request.args.get("name", ""))
+
+def dead_eval_helper(payload):
+    return eval(payload)
+
+def safe_helper(val):
+    return str(val)
+''',
+        encoding="utf-8",
+    )
+
+
+def test_sqlite_cache_sarif_markdown_and_pyvis() -> None:
+    """Verify SQLite scan caching, SARIF 2.1.0 + Markdown export, and PyVis HTML generation."""
+    tmp_root = Path(tempfile.mkdtemp(prefix="cs_e2e_db_"))
+    try:
+        repo_dir = tmp_root / "sample_app"
+        repo_dir.mkdir(parents=True)
+        _make_sample_vuln_dir(repo_dir)
+
+        db_file = tmp_root / "test_codesentinel.db"
+        db = ScanDatabase(db_path=db_file)
+
+        first = run_scan_pipeline(
+            target=repo_dir,
+            input_mode="local_dir",
+            force_rescan=False,
+            target_name="SampleApp",
+            db=db,
+            use_cuda_dl=False,
+        )
+        assert first["cache_hit"] is False
+        assert first["summary"]["total_functions"] == 4
+        assert first["summary"]["unresolved_dynamic_call_count"] >= 1
+
+        # Second scan with force_rescan=False must hit SQLite cache.
+        second = run_scan_pipeline(
+            target=repo_dir,
+            input_mode="local_dir",
+            force_rescan=False,
+            target_name="SampleApp",
+            db=db,
+            use_cuda_dl=False,
+        )
+        assert second["cache_hit"] is True
+        assert second["scan_id"] == first["scan_id"]
+
+        # Force rescan creates a fresh scan_id.
+        third = run_scan_pipeline(
+            target=repo_dir,
+            input_mode="local_dir",
+            force_rescan=True,
+            target_name="SampleApp",
+            db=db,
+            use_cuda_dl=False,
+        )
+        assert third["cache_hit"] is False
+        assert third["scan_id"] != first["scan_id"]
+
+        # Boost one reachable finding to >= 60 to verify glowing red SARIF & PyVis chain styling.
+        for n in third["graph"]["nodes"]:
+            if "query_user" in n["node_id"]:
+                n["risk_score"] = 84.0
+                n["severity"] = "CRITICAL"
+        for f in third["findings"]:
+            if "query_user" in f["node_id"]:
+                f["risk_score"] = 84.0
+                f["severity"] = "CRITICAL"
+
+        sarif = export_sarif(third, min_risk_score=15.0)
+        assert sarif["version"] == "2.1.0"
+        run0 = sarif["runs"][0]
+        assert run0["tool"]["driver"]["name"] == "CodeSentinel"
+        assert len(run0["tool"]["driver"]["rules"]) >= 1
+        assert len(run0["results"]) >= 1
+        crit_res = next(r for r in run0["results"] if r["properties"]["risk_score"] == 84.0)
+        assert crit_res["level"] == "error"
+        assert len(crit_res["codeFlows"][0]["threadFlows"][0]["locations"]) == 2
+
+        md_report = export_markdown(third)
+        assert "# CodeSentinel Security Audit Report" in md_report
+        assert "query_user" in md_report
+
+        html_full = build_pyvis_graph_html(
+            third, leak_paths_only=False, show_unresolved_dynamic=True
+        )
+        assert "vis-network" in html_full or "Network" in html_full
+        assert "#ff2b2b" in html_full
+        assert "#f59e0b" in html_full
+        assert "audit_client.track" in html_full
+        assert '"direction": "LR"' in html_full
+
+        html_leaks = build_pyvis_graph_html(
+            third,
+            leak_paths_only=True,
+            selected_chain_node_id="db.py::query_user",
+            show_unresolved_dynamic=False,
+        )
+        assert "0.15" in html_leaks
+    finally:
+        safe_rmtree(tmp_root)
+
+
+def test_fastapi_end_to_end_endpoints() -> None:
+    """Verify FastAPI /scan, /scans, /patch/{finding_id}, /export/sarif, /export/markdown."""
+    tmp_root = Path(tempfile.mkdtemp(prefix="cs_e2e_api_"))
+    old_db_path = getattr(app.state, "db_path", None)
+    try:
+        db_file = tmp_root / "api_test.db"
+        app.state.db_path = str(db_file)
+        client = TestClient(app)
+
+        health = client.get("/api/health")
+        assert health.status_code == 200
+        assert health.json()["status"] == "ok"
+
+        snippet = (
+            '@app.route("/run")\n'
+            "def run_cmd(request):\n"
+            '    import os\n'
+            '    return os.system(request.args.get("cmd", "id"))\n'
+        )
+        scan_resp = client.post(
+            "/api/scan",
+            json={"target": snippet, "input_mode": "snippet", "target_name": "ApiSnippetDemo"},
+        )
+        assert scan_resp.status_code == 200, scan_resp.text
+        scan_data = scan_resp.json()
+        scan_id = scan_data["scan_id"]
+        finding_id = scan_data["findings"][0]["finding_id"]
+
+        list_resp = client.get("/api/scans")
+        assert list_resp.status_code == 200
+        assert any(s["scan_id"] == scan_id for s in list_resp.json()["scans"])
+
+        get_resp = client.get(f"/api/scans/{scan_id}")
+        assert get_resp.status_code == 200
+        assert get_resp.json()["target_name"] == "ApiSnippetDemo"
+
+        fake_ollama_resp = MagicMock()
+        fake_ollama_resp.status_code = 200
+        fake_ollama_resp.json.return_value = {
+            "response": json.dumps(
+                {
+                    "hacker_storyboard": [
+                        "1. Attacker Input: Passes shell payload in `cmd` param.",
+                        "2. Unchecked Flow: Passed straight to os.system().",
+                        "3. Impact: Arbitrary OS command execution.",
+                    ],
+                    "explanation": "[CWE-78] Avoid os.system with user input; validate and pass list args with shell=False.",
+                    "patched_code": (
+                        "def run_cmd(request):\n"
+                        "    import subprocess\n"
+                        '    cmd = request.args.get("cmd", "id")\n'
+                        '    if cmd not in {"id", "whoami"}:\n'
+                        '        raise ValueError("Invalid command")\n'
+                        "    return subprocess.run([cmd], shell=False, check=True)\n"
+                    ),
+                }
+            )
+        }
+        with patch("src.rag_patcher.copilot.requests.post", return_value=fake_ollama_resp):
+            patch_resp = client.post(f"/api/patch/{finding_id}")
+
+        assert patch_resp.status_code == 200, patch_resp.text
+        patched_finding = patch_resp.json()
+        assert patched_finding["patch"] is not None
+        assert patched_finding["verification"]["gate1_passed"] is True
+
+        sarif_resp = client.get(f"/api/export/{scan_id}/sarif")
+        assert sarif_resp.status_code == 200
+        assert sarif_resp.json()["version"] == "2.1.0"
+
+        md_resp = client.get(f"/api/export/{scan_id}/markdown")
+        assert md_resp.status_code == 200
+        assert "ApiSnippetDemo" in md_resp.text
+    finally:
+        app.state.db_path = old_db_path
+        safe_rmtree(tmp_root)
+
+
+def test_preloaded_demo_cache_populated() -> None:
+    """Verify data/cache/codesentinel.db contains both pre-loaded demo and self-scan."""
+    db = ScanDatabase(PROJECT_ROOT / "data" / "cache" / "codesentinel.db")
+    scans = db.list_scans()
+    names = {s["target_name"] for s in scans}
+    assert "VulnShop-Demo-WebApp" in names
+    assert "CodeSentinel-SelfScan" in names
+
+    demo_meta = next(s for s in scans if s["target_name"] == "VulnShop-Demo-WebApp")
+    demo_scan = db.get_scan(demo_meta["scan_id"])
+    assert demo_scan is not None
+    assert any(f.get("patch") is not None for f in demo_scan["findings"])
+    assert any(f["is_reachable"] and "fetch_user_by_name" in f["node_id"] for f in demo_scan["findings"])
+    assert any((not f["is_reachable"]) and "unused_eval_helper" in f["node_id"] for f in demo_scan["findings"])
+
