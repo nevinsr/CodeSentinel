@@ -360,7 +360,7 @@ def build_exploded_architecture_html(
         )
         svg_elements.append(
             f'<text x="{ax + 18}" y="{ay + 1.5}" fill="{pal["badge_fg"]}" font-size="13" '
-            'font-weight="800" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" letter-spacing="0.4">'
+            'font-weight="800" font-family="\'Chakra Petch\', ui-sans-serif, system-ui, sans-serif" letter-spacing="0.4">'
             f"{html_lib.escape(title)}</text>"
         )
 
@@ -399,10 +399,10 @@ def build_exploded_architecture_html(
             f'<rect x="{lx}" y="{cy_chip}" width="{lane_w}" height="{ch}" '
             f'fill="{chip_fill}" stroke="{pal["stroke"]}" stroke-width="2" />'
             f'<text x="{cx_mid:.1f}" y="{cy_chip + 20}" text-anchor="middle" fill="{chip_text}" '
-            'font-size="13" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">'
+            'font-size="13" font-weight="700" font-family="\'Fira Code\', ui-monospace, SFMono-Regular, Menlo, monospace">'
             f"{html_lib.escape(label)}</text>"
             f'<text x="{cx_mid:.1f}" y="{cy_chip + 38}" text-anchor="middle" fill="{chip_text}" '
-            'font-size="11" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif">'
+            'font-size="11" font-weight="700" font-family="\'Fira Code\', ui-monospace, sans-serif">'
             f"{html_lib.escape(sub_txt)}</text></g>"
         )
 
@@ -500,7 +500,7 @@ def build_exploded_architecture_html(
                         f'<rect x="{px + 6}" y="{cy_chip}" width="{pw - 12}" height="{ch_chip}" '
                         f'fill="{chip_bg}" stroke="{pal["stroke"]}" stroke-width="1.6" />'
                         f'<text x="{px + pw / 2:.1f}" y="{cy_chip + 22}" text-anchor="middle" fill="{chip_fg}" '
-                        'font-size="12" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">'
+                        'font-size="12" font-weight="700" font-family="\'Fira Code\', ui-monospace, SFMono-Regular, Menlo, monospace">'
                         f"{html_lib.escape(prim_lbl[:22])}</text></g>"
                     )
 
@@ -597,9 +597,9 @@ def build_exploded_architecture_html(
                 f'<g class="cs-node" data-tip="{tip}" {detached_dim_attr}>'
                 f'<rect x="{dx_box + 10}" y="{cy_d}" width="{dw_box - 20}" height="43" '
                 f'fill="{fill_d}" stroke="{border_d}" stroke-width="1.8" stroke-dasharray="4,2" />'
-                f'<text x="{dx_box + 18}" y="{cy_d + 18}" fill="{pal["text"]}" font-size="12" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">'
+                f'<text x="{dx_box + 18}" y="{cy_d + 18}" fill="{pal["text"]}" font-size="12" font-weight="700" font-family="\'Fira Code\', ui-monospace, SFMono-Regular, Menlo, monospace">'
                 f"{html_lib.escape(fn_lbl)}</text>"
-                f'<text x="{dx_box + 18}" y="{cy_d + 35}" fill="{pal["muted"]}" font-size="10.5" font-weight="700" font-family="ui-sans-serif, system-ui, sans-serif">'
+                f'<text x="{dx_box + 18}" y="{cy_d + 35}" fill="{pal["muted"]}" font-size="10.5" font-weight="700" font-family="\'Fira Code\', ui-monospace, sans-serif">'
                 f"0 hops | {tag} | Risk {risk:.0f}</text></g>"
             )
         if len(detached_nodes) > 4:
@@ -634,7 +634,7 @@ def build_exploded_architecture_html(
             f'<path d="{leader_d}" fill="none" stroke="{pal["leak_red"]}" stroke-width="2" stroke-dasharray="4,2" />'
             f'<rect x="{bx + 3}" y="{by + 3}" width="{badge_w}" height="{badge_h}" fill="{pal["shadow"]}" opacity="0.45" />'
             f'<rect x="{bx}" y="{by}" width="{badge_w}" height="{badge_h}" fill="{pal["leak_red"]}" stroke="{pal["stroke"]}" stroke-width="2" />'
-            f'<text x="{lx_end:.1f}" y="{by + 19.5}" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="700" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif">'
+            f'<text x="{lx_end:.1f}" y="{by + 19.5}" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="700" font-family="\'Chakra Petch\', ui-sans-serif, system-ui, sans-serif">'
             f"{html_lib.escape(badge_txt)}</text>"
         )
 
@@ -660,12 +660,16 @@ def build_exploded_architecture_html(
 <html>
 <head>
 <meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap" rel="stylesheet" />
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap');
   body {{
     margin: 0;
     padding: 0;
     background: {pal["card"]};
-    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
     color: {pal["text"]};
   }}
   .blueprint-wrap {{
@@ -700,8 +704,8 @@ def build_exploded_architecture_html(
     color: {pal["bar_fg"]};
     padding: 7px 12px;
     font-size: 12px;
-    font-weight: 800;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    font-family: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

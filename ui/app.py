@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html as html_lib
 import importlib.util
 import json
 import shutil
@@ -167,8 +168,15 @@ def _inject_neobrutalist_css(
 
     st.markdown(
         f"""
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap" rel="stylesheet">
         <style>
+        @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap');
+
         :root {{
+            --font-display: 'Chakra Petch', sans-serif;
+            --font-mono: 'Fira Code', monospace;
             --bg-canvas: {tv['bg_canvas']};
             --card-bg: {tv['card_bg']};
             --subcard-bg: {tv['subcard_bg']};
@@ -213,21 +221,36 @@ def _inject_neobrutalist_css(
         }}
         .stMainBlockContainer, .block-container {{
             padding-top: 0.6rem !important;
-            padding-bottom: 1.5rem !important;
+            padding-bottom: 1.25rem !important;
             padding-left: 1.5rem !important;
             padding-right: 1.5rem !important;
             max-width: 100% !important;
         }}
+        .stMain [data-testid="stVerticalBlock"] {{
+            gap: 0.85rem !important;
+        }}
 
-        /* 2. Canvas & Typography (forcing native Streamlit widgets off config.toml black) */
+        /* 2. Canvas & Typography (Chakra Petch display + Fira Code mono) */
         .stApp, [data-testid="stAppViewContainer"] {{
             background-color: var(--bg-canvas) !important;
             color: var(--text-primary) !important;
+            font-family: var(--font-display) !important;
         }}
         [data-testid="stSidebar"] {{
             background-color: var(--card-bg) !important;
             border-right: 3px solid var(--border-color) !important;
             color: var(--text-primary) !important;
+            font-family: var(--font-display) !important;
+        }}
+        .stApp h1,
+        .stApp h2,
+        .stApp h3,
+        .stApp h4,
+        button,
+        button p,
+        button span,
+        div[data-testid="stVerticalBlockBorderWrapper"] [data-testid="stMarkdownContainer"] strong {{
+            font-family: var(--font-display) !important;
         }}
         .stApp p,
         .stApp span,
@@ -249,6 +272,20 @@ def _inject_neobrutalist_css(
         }}
         .stApp .cs-text-muted {{
             color: var(--text-muted) !important;
+        }}
+        .stApp .cs-sidebar-badge {{
+            display: inline-block;
+            background-color: #E4BE74 !important;
+            color: #111111 !important;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
+            font-size: 0.72rem !important;
+            letter-spacing: 0.06em;
+            padding: 3px 9px;
+            border: 2px solid var(--border-color);
+            box-shadow: 2px 2px 0px var(--shadow-color);
+            margin-top: -4px;
+            margin-bottom: 10px;
         }}
         hr {{
             border-color: var(--border-color) !important;
@@ -343,6 +380,7 @@ def _inject_neobrutalist_css(
             background-color: var(--subcard-bg) !important;
             color: var(--text-primary) !important;
             border-color: var(--border-color) !important;
+            font-family: var(--font-mono) !important;
         }}
         .cs-diff-add {{
             background-color: var(--diff-add-bg) !important;
@@ -353,19 +391,67 @@ def _inject_neobrutalist_css(
             color: var(--text-primary) !important;
         }}
 
-        /* 5. Header Bar & Status Pills */
-        .cs-header-bar {{
+        /* 5. Product Masthead, Section Header, KPI Cards, Badges & Footer */
+        .cs-masthead {{
             background-color: var(--card-bg);
             border: 2px solid var(--border-color);
             border-radius: 8px;
             box-shadow: 4px 4px 0px var(--shadow-color);
-            padding: 10px 16px;
-            margin-bottom: 12px;
+            padding: 14px 18px;
+            margin-bottom: 0.85rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 12px;
+        }}
+        .cs-masthead-left {{
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }}
+        .cs-masthead-emblem {{
+            font-size: 2rem;
+            line-height: 1;
+            background-color: #E4BE74;
+            border: 2px solid var(--border-color);
+            box-shadow: 3px 3px 0px var(--shadow-color);
+            padding: 6px 9px;
+            border-radius: 6px;
+        }}
+        .stApp .cs-masthead-title {{
+            font-family: var(--font-display) !important;
+            font-size: 1.85rem !important;
+            font-weight: 700 !important;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            line-height: 1.05;
+            color: var(--text-primary) !important;
+        }}
+        .stApp .cs-masthead-sub {{
+            font-family: var(--font-mono) !important;
+            font-size: 0.72rem !important;
+            font-weight: 500 !important;
+            letter-spacing: 0.06em;
+            color: var(--text-muted) !important;
+            margin-top: 3px;
+        }}
+        .cs-masthead-pills {{
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }}
+        .stApp .cs-meta-pill {{
+            display: inline-block;
+            background-color: var(--subcard-bg) !important;
+            color: var(--text-primary) !important;
+            border: 2px solid var(--border-color);
+            box-shadow: 2px 2px 0px var(--shadow-color);
+            padding: 5px 10px;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
+            font-size: 0.72rem !important;
         }}
         .stApp .cs-status-pill-verified {{
             display: inline-block;
@@ -373,10 +459,10 @@ def _inject_neobrutalist_css(
             color: #111111 !important;
             border: 2px solid var(--border-color);
             box-shadow: 3px 3px 0px var(--shadow-color);
-            padding: 5px 12px;
-            font-family: monospace;
-            font-weight: 800;
-            font-size: 12px;
+            padding: 5px 11px;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
+            font-size: 0.72rem !important;
         }}
         .stApp .cs-status-pill-cloud {{
             display: inline-block;
@@ -384,20 +470,141 @@ def _inject_neobrutalist_css(
             color: #111111 !important;
             border: 2px solid var(--border-color);
             box-shadow: 3px 3px 0px var(--shadow-color);
-            padding: 5px 12px;
-            font-family: monospace;
-            font-weight: 800;
-            font-size: 12px;
+            padding: 5px 11px;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
+            font-size: 0.72rem !important;
         }}
-        .cs-cloud-banner {{
+        .cs-section-bar {{
             background-color: var(--card-bg);
             border: 2px solid var(--border-color);
             border-radius: 8px;
             box-shadow: 3px 3px 0px var(--shadow-color);
-            padding: 9px 14px;
-            margin-bottom: 12px;
-            font-size: 13px;
+            padding: 9px 16px;
+            margin-bottom: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }}
+        .stApp .cs-section-title {{
+            font-family: var(--font-display) !important;
+            font-size: 1.05rem !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.04em;
             color: var(--text-primary) !important;
+        }}
+        .stApp .cs-section-pill {{
+            display: inline-block;
+            background-color: #E4BE74 !important;
+            color: #111111 !important;
+            border: 2px solid var(--border-color);
+            box-shadow: 2px 2px 0px var(--shadow-color);
+            padding: 3px 10px;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
+            font-size: 0.7rem !important;
+            letter-spacing: 0.05em;
+        }}
+        .cs-cloud-strip {{
+            background-color: var(--subcard-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 6px;
+            box-shadow: 2px 2px 0px var(--shadow-color);
+            padding: 7px 14px;
+            margin-bottom: 0.85rem;
+            font-family: var(--font-mono) !important;
+            font-size: 0.76rem !important;
+            color: var(--text-primary) !important;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }}
+        .stApp .cs-cloud-dot {{
+            color: #E4BE74 !important;
+            font-size: 0.9rem;
+            line-height: 1;
+        }}
+        .cs-kpi-card {{
+            background-color: var(--card-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 4px 4px 0px var(--shadow-color);
+            padding: 12px 14px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+        }}
+        .cs-kpi-top {{
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 6px;
+        }}
+        .stApp .cs-kpi-label {{
+            font-family: var(--font-mono) !important;
+            font-size: 0.72rem !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--text-muted) !important;
+            line-height: 1.2;
+        }}
+        .stApp .cs-kpi-pill {{
+            display: inline-block;
+            background-color: var(--subcard-bg) !important;
+            color: var(--text-primary) !important;
+            border: 1.5px solid var(--border-color);
+            padding: 2px 6px;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
+            font-size: 0.62rem !important;
+            white-space: nowrap;
+        }}
+        .stApp .cs-kpi-pill-red {{
+            display: inline-block;
+            background-color: var(--leak-red) !important;
+            color: #FFFFFF !important;
+            border: 1.5px solid var(--border-color);
+            padding: 2px 6px;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
+            font-size: 0.62rem !important;
+            white-space: nowrap;
+        }}
+        .stApp .cs-kpi-pill-gold {{
+            display: inline-block;
+            background-color: #E4BE74 !important;
+            color: #111111 !important;
+            border: 1.5px solid var(--border-color);
+            padding: 2px 6px;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
+            font-size: 0.62rem !important;
+            white-space: nowrap;
+        }}
+        .stApp .cs-kpi-value {{
+            font-family: var(--font-display) !important;
+            font-size: 2.1rem !important;
+            font-weight: 700 !important;
+            line-height: 1.05 !important;
+            color: var(--text-primary) !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }}
+        .stApp .cs-kpi-value-sm {{
+            font-family: var(--font-display) !important;
+            font-size: 1.38rem !important;
+            font-weight: 700 !important;
+            line-height: 1.25 !important;
+            color: var(--text-primary) !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }}
         .stApp .cs-fn-pill {{
             display: inline-block;
@@ -406,8 +613,8 @@ def _inject_neobrutalist_css(
             border: 2px solid var(--border-color);
             box-shadow: 2px 2px 0px var(--shadow-color);
             padding: 4px 10px;
-            font-family: monospace;
-            font-weight: 800;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
             font-size: 12px;
             margin-bottom: 8px;
         }}
@@ -418,7 +625,8 @@ def _inject_neobrutalist_css(
             color: #111111 !important;
             border: 2px solid var(--border-color);
             box-shadow: 2px 2px 0px var(--shadow-color);
-            font-weight: 800;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
             font-size: 11.5px;
         }}
         .stApp .cs-badge-fail {{
@@ -428,8 +636,34 @@ def _inject_neobrutalist_css(
             color: #FFFFFF !important;
             border: 2px solid var(--border-color);
             box-shadow: 2px 2px 0px var(--shadow-color);
-            font-weight: 800;
+            font-family: var(--font-mono) !important;
+            font-weight: 700 !important;
             font-size: 11.5px;
+        }}
+        .cs-footer-bar {{
+            background-color: var(--card-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 3px 3px 0px var(--shadow-color);
+            padding: 9px 16px;
+            margin-top: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }}
+        .stApp .cs-footer-bar span {{
+            font-family: var(--font-mono) !important;
+            font-size: 0.74rem !important;
+            color: var(--text-muted) !important;
+        }}
+        .stApp .cs-footer-tag {{
+            background-color: #E4BE74 !important;
+            color: #111111 !important;
+            border: 1.5px solid var(--border-color);
+            padding: 2px 8px;
+            font-weight: 700 !important;
         }}
 
         /* 6. Explicit Semantic Button Contrast (forcing inner <p> and <span> colors) */
@@ -670,6 +904,10 @@ def main() -> None:
 
     with st.sidebar:
         st.markdown("## 🛡️ CodeSentinel")
+        st.markdown(
+            "<div class='cs-sidebar-badge'>SENTINEL v2.0</div>",
+            unsafe_allow_html=True,
+        )
         is_dark_theme = st.toggle(
             "Obsidian Dark",
             value=False,
@@ -813,41 +1051,67 @@ def main() -> None:
             use_container_width=True,
         )
 
-    # Top Header Bar with Runtime Status Pill connected to detect_runtime_capabilities().
+    # Top Product Masthead Bar connected to detect_runtime_capabilities().
     if caps["offline_verified"]:
-        status_pill_html = "<span class='cs-status-pill-verified'>OFFLINE MODE: VERIFIED</span>"
+        status_pill_html = "<span class='cs-status-pill-verified'>OFFLINE GPU: VERIFIED</span>"
     else:
-        status_pill_html = "<span class='cs-status-pill-cloud'>CLOUD DEMO MODE: PRE-CACHED</span>"
+        status_pill_html = "<span class='cs-status-pill-cloud'>CLOUD DEMO: PRE-CACHED</span>"
 
+    safe_target = html_lib.escape(str(scan["target_name"]))
     st.markdown(
         f"""
-        <div class="cs-header-bar">
-          <div>
-            <span style="font-size:21px;font-weight:900;">🛡️ {scan['target_name']}</span>
-            <span class="cs-text-muted" style="margin-left:12px;font-family:monospace;font-size:12.5px;">
-              MODE: <b>{scan['input_mode']}</b> | COMMIT: <b>{scan['commit_hash']}</b>
-            </span>
+        <div class="cs-masthead">
+          <div class="cs-masthead-left">
+            <div class="cs-masthead-emblem">🛡️</div>
+            <div>
+              <div class="cs-masthead-title">CODESENTINEL</div>
+              <div class="cs-masthead-sub">REACHABILITY-AWARE STATIC &amp; NEURAL SECURITY WORKBENCH</div>
+            </div>
           </div>
-          <div>{status_pill_html}</div>
+          <div class="cs-masthead-pills">
+            <span class="cs-meta-pill">TARGET: {safe_target}</span>
+            {status_pill_html}
+            <span class="cs-meta-pill">DUAL-GATE: BANDIT + UNIXCODER</span>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    active_nav = st.session_state["active_nav"]
+    section_headers = {
+        "leak_map": (
+            "DASHBOARD // REPOSITORY LEAK MAP",
+            "REAL-TIME ATTACK PATH PRIORITIZATION",
+        ),
+        "triage": (
+            "TRIAGE // AI REMEDIATION WORKBENCH",
+            "LIGHTGBM RISK + DUAL-GATE PATCHING",
+        ),
+        "benchmarks": (
+            "FORENSICS // GIT & MODEL BENCHMARKS",
+            "CHURN HOTSPOTS & HELD-OUT ABLATION",
+        ),
+    }
+    sec_title, sec_pill = section_headers.get(
+        active_nav, ("DASHBOARD // REPOSITORY LEAK MAP", "REAL-TIME ATTACK PATH PRIORITIZATION")
+    )
+    st.markdown(
+        f"""
+        <div class="cs-section-bar">
+          <div class="cs-section-title">{sec_title}</div>
+          <div class="cs-section-pill">{sec_pill}</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
     if not caps["offline_verified"]:
-        missing_parts = []
-        if not caps["has_local_scanner"]:
-            missing_parts.append("local ML/DL runtime (`torch`/`transformers`)")
-        elif not caps["has_local_weights"]:
-            missing_parts.append("local model weights (`best_model.pt`)")
-        if not caps["ollama_available"]:
-            missing_parts.append("local Ollama (`qwen2.5-coder:3b`)")
         st.markdown(
-            f"""
-            <div class="cs-cloud-banner">
-              <b>Cloud Demo Mode (Pre-Cached Snapshots):</b> Running without {', '.join(missing_parts)}.
-              Live uncached repo scanning/patching is disabled; interactive 3D Isometric Exploded Leak Maps,
-              Scan History snapshots, pre-cached verified patches, and SARIF 2.1.0 / Markdown exports remain active.
+            """
+            <div class="cs-cloud-strip">
+              <span class="cs-cloud-dot">●</span>
+              <span>Pre-cached forensic snapshot active • Live repository cloning and Ollama patching unlock automatically on local GPU runtimes</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -857,18 +1121,29 @@ def main() -> None:
     findings = scan.get("findings", [])
     time_bombs = scan.get("git_time_bombs", [])
 
-    k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric("Functions Scanned", summary.get("total_functions", len(findings)))
-    k2.metric("Reachable Nodes", summary.get("reachable_functions", 0))
-    k3.metric(
-        "Critical / High",
-        f"{summary.get('critical_count', 0)} / {summary.get('high_count', 0)}",
-    )
-    k4.metric("Dynamic Calls Logged", summary.get("unresolved_dynamic_call_count", 0))
-    top_tb = time_bombs[0]["file_path"].split("/")[-1] if time_bombs else "N/A (Non-Git)"
-    k5.metric("Top Time-Bomb File", top_tb)
-
-    active_nav = st.session_state["active_nav"]
+    top_tb = time_bombs[0]["file_path"].split("/")[-1] if time_bombs else "N/A"
+    top_tb_cls = "cs-kpi-value-sm" if len(top_tb) > 8 else "cs-kpi-value"
+    kpi_specs = [
+        ("Functions Scanned", str(summary.get("total_functions", len(findings))), "AST PARSED", "cs-kpi-pill", "cs-kpi-value"),
+        ("Reachable Leaks", str(summary.get("reachable_functions", 0)), "ATTACK SURFACE", "cs-kpi-pill", "cs-kpi-value"),
+        ("Critical / High", f"{summary.get('critical_count', 0)} / {summary.get('high_count', 0)}", "CRITICAL RISK", "cs-kpi-pill-red", "cs-kpi-value"),
+        ("Dynamic Calls", str(summary.get("unresolved_dynamic_call_count", 0)), "CALL GRAPH", "cs-kpi-pill", "cs-kpi-value"),
+        ("Top Churn Hotspot", html_lib.escape(top_tb), "GIT FORENSICS", "cs-kpi-pill-gold", top_tb_cls),
+    ]
+    kpi_cols = st.columns(5)
+    for col, (k_lbl, k_val, k_pill, k_pill_cls, k_val_cls) in zip(kpi_cols, kpi_specs):
+        col.markdown(
+            f"""
+            <div class="cs-kpi-card">
+              <div class="cs-kpi-top">
+                <div class="cs-kpi-label">{k_lbl}</div>
+                <span class="{k_pill_cls}">{k_pill}</span>
+              </div>
+              <div class="{k_val_cls}" title="{k_val}">{k_val}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     # ------------------------------------------------------------------
     # VIEW 1: Repo Architecture & Leak Map + Exploit Inspector + Triage Table
@@ -1200,6 +1475,16 @@ def main() -> None:
                             "avg_latency_sec": patch_eval.get("avg_latency_sec"),
                         }
                     )
+
+    st.markdown(
+        """
+        <div class="cs-footer-bar">
+          <span>CodeSentinel v2.0 • Static AST Reachability + LightGBM/SHAP Triage + Self-Verified Patching</span>
+          <span class="cs-footer-tag">4GB VRAM SAFE • SARIF 2.1.0</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 if __name__ == "__main__":
