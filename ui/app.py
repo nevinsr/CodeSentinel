@@ -76,7 +76,7 @@ def get_theme_css_vars(theme_label: str) -> dict[str, str]:
         "text_primary": "#111111",
         "text_muted": "#4A463B",
         "btn_primary_bg": "#111111",
-        "btn_primary_fg": "#FAF7EE",
+        "btn_primary_fg": "#EAE0BD",
         "leak_red": "#DC2626",
         "diff_add_bg": "rgba(74, 222, 128, 0.22)",
         "diff_del_bg": "rgba(220, 38, 38, 0.16)",
@@ -393,10 +393,10 @@ def build_neobrutalist_style_html(
 
         /* 5. Product Masthead, Section Header, KPI Cards, Badges & Footer */
         .cs-masthead {{
-            background-color: var(--card-bg);
-            border: 2px solid var(--border-color);
-            border-radius: 8px;
-            box-shadow: 4px 4px 0px var(--shadow-color);
+            background-color: var(--card-bg) !important;
+            border: 2px solid var(--border-color) !important;
+            border-radius: 8px !important;
+            box-shadow: 4px 4px 0px var(--shadow-color) !important;
             padding: 14px 18px;
             margin-bottom: 0.85rem;
             display: flex;
@@ -476,10 +476,10 @@ def build_neobrutalist_style_html(
             font-size: 0.72rem !important;
         }}
         .cs-section-bar {{
-            background-color: var(--card-bg);
-            border: 2px solid var(--border-color);
-            border-radius: 8px;
-            box-shadow: 3px 3px 0px var(--shadow-color);
+            background-color: var(--card-bg) !important;
+            border: 2px solid var(--border-color) !important;
+            border-radius: 8px !important;
+            box-shadow: 4px 4px 0px var(--shadow-color) !important;
             padding: 9px 16px;
             margin-bottom: 0.85rem;
             display: flex;
@@ -508,11 +508,11 @@ def build_neobrutalist_style_html(
             letter-spacing: 0.05em;
         }}
         .cs-cloud-strip {{
-            background-color: var(--subcard-bg);
-            border: 2px solid var(--border-color);
-            border-radius: 6px;
-            box-shadow: 2px 2px 0px var(--shadow-color);
-            padding: 7px 14px;
+            background-color: var(--card-bg) !important;
+            border: 2px solid var(--border-color) !important;
+            border-radius: 8px !important;
+            box-shadow: 4px 4px 0px var(--shadow-color) !important;
+            padding: 8px 14px;
             margin-bottom: 0.85rem;
             font-family: var(--font-mono) !important;
             font-size: 0.76rem !important;
@@ -527,10 +527,10 @@ def build_neobrutalist_style_html(
             line-height: 1;
         }}
         .cs-kpi-card {{
-            background-color: var(--card-bg);
-            border: 2px solid var(--border-color);
-            border-radius: 8px;
-            box-shadow: 4px 4px 0px var(--shadow-color);
+            background-color: var(--card-bg) !important;
+            border: 2px solid var(--border-color) !important;
+            border-radius: 8px !important;
+            box-shadow: 4px 4px 0px var(--shadow-color) !important;
             padding: 12px 14px;
             height: 100%;
             display: flex;
@@ -641,10 +641,10 @@ def build_neobrutalist_style_html(
             font-size: 11.5px;
         }}
         .cs-footer-bar {{
-            background-color: var(--card-bg);
-            border: 2px solid var(--border-color);
-            border-radius: 8px;
-            box-shadow: 3px 3px 0px var(--shadow-color);
+            background-color: var(--card-bg) !important;
+            border: 2px solid var(--border-color) !important;
+            border-radius: 8px !important;
+            box-shadow: 4px 4px 0px var(--shadow-color) !important;
             padding: 9px 16px;
             margin-top: 0.85rem;
             display: flex;
@@ -802,25 +802,13 @@ def _inject_neobrutalist_css(
     active_nav: str,
     active_graph_view: str,
 ) -> dict[str, str]:
-    """Inject Google Fonts and sanitized <style> block without Markdown code-block breakout."""
+    """Inject sanitized <style> block via st.markdown (avoiding st.html DOMPurify stripping)."""
     style_markup, tv = build_neobrutalist_style_html(
         theme_label=theme_label,
         active_nav=active_nav,
         active_graph_view=active_graph_view,
     )
-    font_links = _clean_html_block(
-        """
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Fira+Code:wght@500;700&display=swap" rel="stylesheet">
-        """
-    )
-    if hasattr(st, "html"):
-        st.html(font_links)
-        st.html(style_markup)
-    else:
-        st.markdown(font_links, unsafe_allow_html=True)
-        st.markdown(style_markup, unsafe_allow_html=True)
+    st.markdown(style_markup, unsafe_allow_html=True)
     return tv
 
 
@@ -1253,9 +1241,9 @@ def main() -> None:
                         show_dynamic_calls=show_unresolved,
                         leak_flows_only=(cur_view == "LEAK FLOWS ONLY"),
                         theme_mode=tv["theme_mode"],
-                        height="620px",
+                        height="675px",
                     )
-                    components.html(html, height=635, scrolling=False)
+                    components.html(html, height=690, scrolling=False)
                 else:
                     html = build_pyvis_graph_html(
                         scan_record=scan,
@@ -1264,9 +1252,9 @@ def main() -> None:
                         show_dynamic_calls=show_unresolved,
                         leak_flows_only=(cur_view == "LEAK FLOWS ONLY"),
                         theme_mode=tv["theme_mode"],
-                        height="620px",
+                        height="675px",
                     )
-                    components.html(html, height=635, scrolling=False)
+                    components.html(html, height=690, scrolling=False)
 
         with right_col:
             with st.container(border=True):

@@ -371,8 +371,9 @@ def test_cloud_lazy_imports_and_capability_fallback() -> None:
 
 
 def test_css_injection_no_blank_lines_or_markdown_indentation() -> None:
-    """Verify UI and SVG <style> blocks have strictly one <style> pair, no blank lines, and no 4-space indentation."""
-    from ui.app import build_neobrutalist_style_html
+    """Verify UI and SVG <style> injection uses st.markdown with @import fonts, 1 <style> pair, and no blank/indented lines."""
+    import ui.app as app_mod
+    from ui.app import _inject_neobrutalist_css, build_neobrutalist_style_html
 
     for theme_name in ("Warm Cream Light", "Obsidian Dark"):
         style_markup, _ = build_neobrutalist_style_html(
@@ -386,6 +387,8 @@ def test_css_injection_no_blank_lines_or_markdown_indentation() -> None:
         assert style_markup.endswith("</style>")
         assert "\n\n" not in style_markup
         assert not any(line.startswith("    ") for line in style_markup.splitlines())
+        lines = style_markup.splitlines()
+        assert lines[1].startswith("@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch")
         for expected_rule in (
             ".cs-masthead",
             ".cs-section-bar",
@@ -398,6 +401,16 @@ def test_css_injection_no_blank_lines_or_markdown_indentation() -> None:
             "#4ADE80",
         ):
             assert expected_rule in style_markup
+
+    with patch.object(app_mod.st, "markdown") as mock_md, patch.object(
+        app_mod.st, "html", create=True
+    ) as mock_html:
+        _inject_neobrutalist_css("Obsidian Dark", "leak_map", "EXPLODED VIEW")
+        mock_html.assert_not_called()
+        mock_md.assert_called_once()
+        args, kwargs = mock_md.call_args
+        assert kwargs.get("unsafe_allow_html") is True
+        assert "<style>" in args[0] and "\n\n" not in args[0]
 
     exploded = build_exploded_architecture_html({"findings": [], "graph": {"nodes": [], "edges": []}})
     style_start = exploded.index("<style>")

@@ -246,7 +246,7 @@ def build_exploded_architecture_html(
     show_unresolved_dynamic: bool = False,
     show_dynamic_calls: bool | None = None,
     leak_flows_only: bool = False,
-    height: str = "640px",
+    height: str = "690px",
     **kwargs: Any,
 ) -> str:
     """Render a crisp 4-tier 3D extruded isometric blueprint (880x580) with vertical uncrossed lanes."""
