@@ -273,6 +273,17 @@ def build_neobrutalist_style_html(
         .stApp .cs-text-muted {{
             color: var(--text-muted) !important;
         }}
+        [data-testid="stIconMaterial"],
+        .material-symbols-rounded,
+        .material-icons,
+        [data-testid="stSidebarCollapseButton"] span,
+        [data-testid="stExpandSidebarButton"] span,
+        [data-testid="collapsedControl"] span,
+        header[data-testid="stHeader"] span {{
+            font-family: "Material Symbols Rounded", "Material Icons" !important;
+            font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24 !important;
+            color: var(--text-primary) !important;
+        }}
         .stApp .cs-sidebar-badge {{
             display: inline-block;
             background-color: #E4BE74 !important;
