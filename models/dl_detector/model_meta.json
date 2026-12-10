@@ -1,0 +1,7 @@
+{
+  "base_model": "microsoft/unixcoder-base",
+  "max_length": 384,
+  "num_cwe_classes": 6,
+  "fp16": true,
+  "best_epoch": 4
+}

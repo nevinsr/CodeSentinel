@@ -1,0 +1,50 @@
+{
+  "eval_rows": 690,
+  "eval_repos": 30,
+  "vulnerable_rows": 137,
+  "hybrid_flag_threshold": 15.0,
+  "models": {
+    "bandit": {
+      "rmse": 23.7991,
+      "spearman_rho": 0.1387,
+      "ndcg_at_10": 0.1459,
+      "precision": 0.3333,
+      "recall": 0.2628,
+      "f1": 0.2939,
+      "pr_auc": 0.227,
+      "tp": 36,
+      "fp": 72,
+      "fn": 101,
+      "tn": 481,
+      "false_positive_reduction_vs_bandit": 0.0
+    },
+    "unixcoder_only": {
+      "rmse": 57.1786,
+      "spearman_rho": -0.1311,
+      "ndcg_at_10": 0.0552,
+      "precision": 0.1898,
+      "recall": 0.7299,
+      "f1": 0.3012,
+      "pr_auc": 0.1599,
+      "tp": 100,
+      "fp": 427,
+      "fn": 37,
+      "tn": 126,
+      "false_positive_reduction_vs_bandit": -4.9306
+    },
+    "codesentinel_hybrid": {
+      "rmse": 15.8985,
+      "spearman_rho": 0.3115,
+      "ndcg_at_10": 0.2731,
+      "precision": 0.4833,
+      "recall": 0.2117,
+      "f1": 0.2944,
+      "pr_auc": 0.3794,
+      "tp": 29,
+      "fp": 31,
+      "fn": 108,
+      "tn": 522,
+      "false_positive_reduction_vs_bandit": 0.5694
+    }
+  }
+}

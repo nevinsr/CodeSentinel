@@ -1,0 +1,35 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Model weights, serialized binaries, and FAISS indexes
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.pkl
+*.joblib
+*.faiss
+
+# Raw, processed, and cached datasets / DBs
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*.parquet
+data/processed/*.jsonl
+data/cache/*.db
+
+# Temporary clones, logs, and OS artifacts
+temp_*
+tmp_*
+.tmp/
+*.log
+.DS_Store
+Thumbs.db

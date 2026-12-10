@@ -1,0 +1,161 @@
+project:
+  name: CodeSentinel
+  version: "0.1.0"
+  target_language: python
+  seed: 42
+
+hardware:
+  device: cuda
+  vram_limit_mb: 4096
+  system_ram_gb: 16
+  free_cuda_before_ollama: true
+
+paths:
+  raw_data_dir: data/raw
+  processed_data_dir: data/processed
+  knowledge_base_dir: data/knowledge_base
+  cache_db: data/cache/scans.db
+  dl_model_dir: models/dl_detector
+  ml_model_dir: models/ml_scorer
+  rag_index_dir: models/rag_index
+
+ingestion:
+  max_python_files: 500
+  clone_depth: 200
+  excluded_dirs:
+    - .git
+    - .venv
+    - venv
+    - env
+    - __pycache__
+    - node_modules
+    - dist
+    - build
+  git_forensics:
+    recent_window_days: 30
+    off_hours_start: 23
+    off_hours_end: 5
+    fix_keywords:
+      - fix
+      - bug
+      - hotfix
+      - patch
+      - security
+      - cve
+      - vuln
+
+analysis:
+  parser_backend: tree_sitter_python
+  call_graph:
+    resolve_direct_calls: true
+    resolve_explicit_imports: true
+    resolve_intra_file_self_methods: true
+    enable_full_type_inference: false
+    log_unresolved_dynamic_calls: true
+  entry_decorators:
+    - app.route
+    - route
+    - get
+    - post
+    - put
+    - delete
+    - patch
+    - router.get
+    - router.post
+    - api_view
+  sensitive_sinks:
+    - execute
+    - executemany
+    - raw
+    - os.system
+    - os.popen
+    - subprocess.run
+    - subprocess.Popen
+    - subprocess.call
+    - eval
+    - exec
+    - pickle.loads
+    - pickle.load
+    - yaml.load
+    - render_template_string
+    - open
+
+dl_engine:
+  base_model: microsoft/unixcoder-base
+  strip_comments_and_docstrings: true
+  max_length: 384
+  fp16: true
+  batch_size: 4
+  gradient_accumulation_steps: 8
+  learning_rate: 2.0e-5
+  epochs: 4
+  split_strategy: repo_level
+  split_ratios:
+    train: 0.70
+    val: 0.15
+    test: 0.15
+  cwe_head:
+    num_classes: 6
+    top_k_python_cwes: 5
+    other_label: Other-CWE
+    seed_top_cwes:
+      - CWE-89
+      - CWE-78
+      - CWE-22
+      - CWE-502
+      - CWE-79
+  dataset_sources:
+    - cvefixes_python
+    - crossvul_python
+    - ghsa_python
+
+ml_engine:
+  model_type: lightgbm
+  training_repo_subset_range:
+    min_repos: 100
+    max_repos: 150
+  target_formula:
+    weights:
+      threat: 0.45
+      reachability: 0.35
+      churn: 0.20
+    threat_weights:
+      epss: 0.60
+      cvss_norm: 0.40
+    unreachable_reach_score: 0.15
+    churn_weights:
+      commits_30d_norm: 0.40
+      off_hours_ratio: 0.30
+      fix_keyword_ratio: 0.30
+  severity_tiers:
+    critical: 80
+    high: 60
+    medium: 35
+
+rag_patcher:
+  embedding_model: sentence-transformers/all-MiniLM-L6-v2
+  top_k_docs: 3
+  chunk_size_tokens: 400
+  ollama:
+    base_url: http://127.0.0.1:11434
+    model: qwen2.5-coder:3b
+    keep_alive: "30s"
+    options:
+      num_ctx: 4096
+      temperature: 0.1
+  dual_verification_gate:
+    require_syntax_valid: true
+    require_signature_preserved: true
+    require_bandit_and_ast_clean: true
+    max_post_patch_vuln_prob: 0.30
+    max_retries: 1
+
+evaluation:
+  module5_benchmark_min_functions: 50
+  module5_benchmark_max_functions: 100
+  baselines:
+    - bandit
+    - lightgbm_only
+    - unixcoder_only
+    - codesentinel_hybrid
+

@@ -1,0 +1,2 @@
+"""CodeSentinel source package."""
+

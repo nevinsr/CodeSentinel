@@ -1,0 +1,28 @@
+{
+  "feature_columns": [
+    "dl_vuln_prob",
+    "dl_cwe_id",
+    "dl_cwe_conf",
+    "is_reachable_from_entry",
+    "shortest_entry_hops",
+    "has_sensitive_sink",
+    "ast_cyclomatic_complexity",
+    "commits_30d",
+    "churn_intensity",
+    "unique_authors",
+    "off_hours_ratio",
+    "fix_keyword_ratio",
+    "cwe_avg_cvss",
+    "cwe_avg_epss",
+    "in_cisa_kev_flag"
+  ],
+  "severity_tiers": {
+    "critical": 80,
+    "high": 60,
+    "medium": 35
+  },
+  "train_rows": 1976,
+  "eval_rows": 690,
+  "train_repos": 85,
+  "eval_repos": 30
+}
